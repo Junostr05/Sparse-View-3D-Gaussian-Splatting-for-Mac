@@ -136,15 +136,8 @@ open class CameraCausalHead: Module {
             kv_cache = caches
         }
 
-        let out: [MLXArray] = try trunkFn(poseTokens, numIterations: iterations, numFramePerBlock: numFramePerBlock)
-
-        // Python advances frame_idx here as well as in trunk_fn (skipped when the first cache has skip-append set).
-        // Both increments are kept: the rope positions of later calls depend on this total.
-        let skipAppend: Bool = kv_cache?.first?.skipAppend ?? false
-        if !skipAppend {
-            frame_idx += poseTokens.dim(1)
-        }
-        return out
+        // Python advances frame_idx once per call, inside trunk_fn (camera_head.py:379-381). Not again here.
+        return try trunkFn(poseTokens, numIterations: iterations, numFramePerBlock: numFramePerBlock)
     }
 
     /// Python `trunk_fn`: the iterative pose refinement over the causal camera trunk.

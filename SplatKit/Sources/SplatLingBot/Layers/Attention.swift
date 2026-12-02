@@ -18,7 +18,7 @@ import MLXNN
 // - Python `pos` is a (cos, sin) tuple when enable_3d_rope is on. Here 2D positions go in `pos` and the 3D tuple in `pos3d`.
 // - Python's dict KV cache is `KVCache`, a reference type shared by the blocks of one pass. It is not a Module, so its arrays
 //   are never treated as parameters.
-// - SDPAAttention ignores `_skip_append` (as the Python code does); CausalAttention honours it.
+// - SDPAAttention and CausalAttention both honour `_skip_append`, as the Python code does (attention.py SDPA and causal branches).
 
 /// Python `kv_cache` dict: keys `k_{i}`, `v_{i}`, `k_{i}_special`, `v_{i}_special` and the `_skip_append` flag.
 /// A missing key is Python `None`.
@@ -276,7 +276,6 @@ open class SDPAAttention: Attention {
         numFramePerBlock: Int = 1,
         numRegisterTokens: Int = 4
     ) -> MLXArray {
-        // Possible Python reference bug, untested here: SDPAAttention ignores _skip_append, so keyframe_interval > 1 still appends.
         let batch: Int = x.dim(0)
         let tokens: Int = x.dim(1)
         let (rawQ, rawK, v) = projectQKV(x, qkv: qkv, qNorm: q_norm, kNorm: k_norm, numHeads: num_heads, headDim: head_dim)
@@ -290,38 +289,50 @@ open class SDPAAttention: Attention {
         let kKey: String = "k_\(globalIdx)"
         let vKey: String = "v_\(globalIdx)"
 
-        let kFrames: MLXArray = frameLayout(
-            k, batch: batch, numHeads: num_heads, frames: numFramePerBlock, tokensPerFrame: tokensPerFrame, headDim: head_dim)
-        let vFrames: MLXArray = frameLayout(
-            v, batch: batch, numHeads: num_heads, frames: numFramePerBlock, tokensPerFrame: tokensPerFrame, headDim: head_dim)
-        if let cachedK = kvCache.get(kKey), let cachedV = kvCache.get(vKey) {
-            // Python: the cached tokens per frame set the frame count of this call.
-            let cachedTokensPerFrame: Int = cachedK.dim(3)
-            let framesThisCall: Int = tokens / cachedTokensPerFrame
-            let kNew: MLXArray = frameLayout(
-                k, batch: batch, numHeads: num_heads, frames: framesThisCall,
-                tokensPerFrame: cachedTokensPerFrame, headDim: head_dim)
-            let vNew: MLXArray = frameLayout(
-                v, batch: batch, numHeads: num_heads, frames: framesThisCall,
-                tokensPerFrame: cachedTokensPerFrame, headDim: head_dim)
-            kvCache.set(kKey, concatenated([cachedK, kNew], axis: 2))
-            kvCache.set(vKey, concatenated([cachedV, vNew], axis: 2))
+        // Python: when a cache exists, its tokens per frame set the frame count of this call; otherwise the block's own.
+        let cachedTokensPerFrame: Int? = kvCache.get(kKey)?.dim(3)
+        let framesThisCall: Int = cachedTokensPerFrame.map { tokens / $0 } ?? numFramePerBlock
+        let tokensPerFrameUse: Int = cachedTokensPerFrame ?? tokensPerFrame
+        let kNew: MLXArray = frameLayout(
+            k, batch: batch, numHeads: num_heads, frames: framesThisCall,
+            tokensPerFrame: tokensPerFrameUse, headDim: head_dim)
+        let vNew: MLXArray = frameLayout(
+            v, batch: batch, numHeads: num_heads, frames: framesThisCall,
+            tokensPerFrame: tokensPerFrameUse, headDim: head_dim)
+
+        var kUse: MLXArray
+        var vUse: MLXArray
+        if !kvCache.skipAppend {
+            // Keyframe: store in the cache, then evict.
+            if let cachedK = kvCache.get(kKey), let cachedV = kvCache.get(vKey) {
+                kvCache.set(kKey, concatenated([cachedK, kNew], axis: 2))
+                kvCache.set(vKey, concatenated([cachedV, vNew], axis: 2))
+            } else {
+                kvCache.set(kKey, kNew)
+                kvCache.set(vKey, vNew)
+            }
+            evictKVCache(
+                kvCache, globalIdx: globalIdx, cameraTokenIdx: cameraTokenIdx, scaleTokenIdx: scaleTokenIdx,
+                slidingWindowFrames: kv_cache_sliding_window, scaleFrames: kv_cache_scale_frames,
+                crossFrameSpecial: kv_cache_cross_frame_special, includeScaleFrames: kv_cache_include_scale_frames,
+                cameraOnly: kv_cache_camera_only)
+            guard let kCached = kvCache.get(kKey), let vCached = kvCache.get(vKey) else {
+                preconditionFailure("KV cache missing \(kKey) after the append")
+            }
+            kUse = kCached
+            vUse = vCached
         } else {
-            kvCache.set(kKey, kFrames)
-            kvCache.set(vKey, vFrames)
+            // Python `_skip_append`: attend over the cache plus this call's frames, store nothing and evict nothing.
+            if let cachedK = kvCache.get(kKey), let cachedV = kvCache.get(vKey) {
+                kUse = concatenated([cachedK, kNew], axis: 2)
+                vUse = concatenated([cachedV, vNew], axis: 2)
+            } else {
+                kUse = kNew
+                vUse = vNew
+            }
         }
-
-        evictKVCache(
-            kvCache, globalIdx: globalIdx, cameraTokenIdx: cameraTokenIdx, scaleTokenIdx: scaleTokenIdx,
-            slidingWindowFrames: kv_cache_sliding_window, scaleFrames: kv_cache_scale_frames,
-            crossFrameSpecial: kv_cache_cross_frame_special, includeScaleFrames: kv_cache_include_scale_frames,
-            cameraOnly: kv_cache_camera_only)
-
-        guard let kCached = kvCache.get(kKey), let vCached = kvCache.get(vKey) else {
-            preconditionFailure("KV cache missing \(kKey) after the append")
-        }
-        var kFull: MLXArray = flattenFrames(kCached)
-        var vFull: MLXArray = flattenFrames(vCached)
+        var kFull: MLXArray = flattenFrames(kUse)
+        var vFull: MLXArray = flattenFrames(vUse)
         if let specialK = kvCache.get("k_\(globalIdx)_special"), let specialV = kvCache.get("v_\(globalIdx)_special") {
             kFull = concatenated([flattenFrames(specialK), kFull], axis: 2)
             vFull = concatenated([flattenFrames(specialV), vFull], axis: 2)
