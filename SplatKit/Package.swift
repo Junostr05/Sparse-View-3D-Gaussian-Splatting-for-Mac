@@ -7,6 +7,8 @@ var products: [Product] = [
     .library(name: "SplatWorkProtocol", targets: ["SplatWorkProtocol"]),
 ]
 
+var dependencies: [Package.Dependency] = []
+
 var targets: [Target] = [
     .target(name: "SplatCore"),
     .target(name: "SplatIO", dependencies: ["SplatCore"]),
@@ -21,7 +23,25 @@ var targets: [Target] = [
 products.append(.library(name: "SplatMetal", targets: ["SplatMetal"]))
 products.append(.library(name: "SplatTraining", targets: ["SplatTraining"]))
 products.append(.library(name: "SplatDepth", targets: ["SplatDepth"]))
+products.append(.library(name: "SplatLingBot", targets: ["SplatLingBot"]))
+// mlx-swift (MIT, Apple ml-explore): the MLX runtime for the LingBot-Map pose and depth model. Approved by the user
+// for v1.7; macOS only, so Linux and the companion build never see it.
+dependencies.append(.package(url: "https://github.com/ml-explore/mlx-swift", from: "0.33.0"))
 targets += [
+    // LingBot-Map (video pose and depth source). Nonisolated default isolation, like the other library modules.
+    .target(
+        name: "SplatLingBot",
+        dependencies: [
+            "SplatCore",
+            .product(name: "MLX", package: "mlx-swift"),
+            .product(name: "MLXNN", package: "mlx-swift"),
+        ]
+    ),
+    .testTarget(
+        name: "SplatLingBotTests",
+        dependencies: ["SplatLingBot", "SplatCore"],
+        resources: [.copy("Fixtures")]
+    ),
     .target(
         name: "SplatMetal",
         dependencies: ["SplatCore"],
@@ -58,5 +78,6 @@ let package = Package(
     name: "SplatKit",
     platforms: [.macOS(.v26), .iOS(.v26)],
     products: products,
+    dependencies: dependencies,
     targets: targets
 )
