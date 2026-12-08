@@ -87,7 +87,8 @@ public nonisolated enum DepthPipeline {
                         store: ModelStore?,
                         useRefinedPoses: Bool = false,
                         progress: (@Sendable (String) -> Void)? = nil,
-                        skipDepthModel: Bool = false) async throws -> DepthPreparedRun {
+                        skipDepthModel: Bool = false,
+                        depthPreview: (@Sendable (DepthPreviewImage) -> Void)? = nil) async throws -> DepthPreparedRun {
         progress?("Loading the photos\u{2026}")
         let configuration: TrainingConfiguration = contents.manifest.training
         let dataset: TrainingDataset = try ProjectBundle.loadDataset(contents,
@@ -165,7 +166,8 @@ public nonisolated enum DepthPipeline {
                                                 seed: configuration.seed,
                                                 progress: { done, total in
                                                     progress?("Depth: view \(done) of \(total)")
-                                                })
+                                                },
+                                                preview: depthPreview.map { send in { image in send(image) } })
         try Task.checkCancellation()
 
         // v1.5 normal prior: MoGe-2 normals on the views that have a depth prior. Not cached; MoGe runs per run.
