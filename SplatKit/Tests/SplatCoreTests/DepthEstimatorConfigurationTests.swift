@@ -10,7 +10,7 @@ import SplatCore
     }
 
     @Test func estimatorKindsAreListedInPickerOrder() {
-        #expect(DepthEstimatorKind.allCases == [.automatic, .depthAnythingV2Small, .moge2Small, .depthAnything3])
+        #expect(DepthEstimatorKind.allCases == [.automatic, .depthAnythingV2Small, .moge2Small, .depthAnything3, .lingBot])
         #expect(DepthEstimatorKind.automatic.rawValue == "automatic")
         #expect(DepthEstimatorKind.moge2Small.rawValue == "moge2Small")
         #expect(DepthEstimatorKind.depthAnything3.rawValue == "depthAnything3")

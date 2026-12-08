@@ -252,6 +252,8 @@ public nonisolated enum DepthPipeline {
             } else {
                 name = "Depth Anything 3, not installed"
             }
+        case .lingBot:
+            name = "LingBot-Map"
         }
         return chosen == .automatic ? "Depth: \(name) (automatic)" : "Depth: \(name)"
     }

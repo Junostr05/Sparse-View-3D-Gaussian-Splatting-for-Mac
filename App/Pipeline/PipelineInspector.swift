@@ -442,6 +442,7 @@ extension DepthEstimatorKind {
         case .depthAnythingV2Small: "Depth Anything V2"
         case .moge2Small: "MoGe-2"
         case .depthAnything3: "Depth Anything 3 (pose-free package)"
+        case .lingBot: "LingBot-Map (video depth)"
         }
     }
 }
@@ -472,9 +473,15 @@ struct DepthModelSection: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else if !pipeline.isDepthReady(selected) {
-                Text(selected.needsImportedPackage
+                Text(selected == .lingBot
+                     ? "Needs the LingBot-Map weights. Download and convert them in the LingBot-Map section first."
+                     : selected.needsImportedPackage
                      ? "Needs the pose-free model package. Import it in the Pose-Free Model section first."
                      : "Download the model first to use it for depth.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else if selected == .lingBot {
+                Text("LingBot-Map gives one consistent depth for all training views from a single streaming pass, which suits dense clouds from video.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else if selected.needsImportedPackage {
