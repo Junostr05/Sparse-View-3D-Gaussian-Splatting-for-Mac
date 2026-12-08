@@ -86,7 +86,8 @@ public nonisolated enum DepthPipeline {
     public static func prepare(contents: ProjectContents,
                         store: ModelStore?,
                         useRefinedPoses: Bool = false,
-                        progress: (@Sendable (String) -> Void)? = nil) async throws -> DepthPreparedRun {
+                        progress: (@Sendable (String) -> Void)? = nil,
+                        skipDepthModel: Bool = false) async throws -> DepthPreparedRun {
         progress?("Loading the photos\u{2026}")
         let configuration: TrainingConfiguration = contents.manifest.training
         let dataset: TrainingDataset = try ProjectBundle.loadDataset(contents,
@@ -133,7 +134,8 @@ public nonisolated enum DepthPipeline {
             providers.append(SuppliedDepthProvider(maps: cachedMaps))
         }
         var recorder: EstimatedDepthRecorder?
-        if configuration.isEnabled(.depthPearson), let store {
+        // `skipDepthModel`: a caller that does not need model depth (the point cloud preview from LingBot points) skips it.
+        if configuration.isEnabled(.depthPearson), !skipDepthModel, let store {
             do {
                 // Multi-view estimators (Depth Anything 3) run on all views of the dataset together.
                 if let provider = try DepthEstimatorFactory.installed(estimator, in: store, views: dataset.views) {
@@ -153,6 +155,8 @@ public nonisolated enum DepthPipeline {
             }
         }
         let provider: (any DepthProvider)? = providers.isEmpty ? nil : FirstAvailableDepthProvider(providers)
+        // A multi-view estimator runs every view on the first request, so say so before the per-view counter starts.
+        progress?(provider == nil ? "Preparing the views\u{2026}" : "Depth: estimating with \(estimator.rawValue)\u{2026}")
 
         var prepared = DepthPreparation.prepare(dataset,
                                                 provider: provider,
