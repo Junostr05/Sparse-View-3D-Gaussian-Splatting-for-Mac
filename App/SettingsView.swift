@@ -7,8 +7,13 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            Tab("Library", systemImage: "square.stack.3d.up") {
-                LibrarySettingsView(folder: folder)
+            Tab("General", systemImage: "gearshape") {
+                Form {
+                    LibrarySettingsView(folder: folder)
+                    UpdatesSection()
+                }
+                .formStyle(.grouped)
+                .frame(width: 560)
             }
             Tab("Models", systemImage: "cpu") {
                 ModelsSettingsView()
