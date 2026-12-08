@@ -1,3 +1,4 @@
+import simd
 import SwiftUI
 import SplatCore
 import SplatIO
@@ -20,12 +21,43 @@ struct ViewportOverlayScene {
     init(bounds: Bounds?, upAxis: UpAxis, cameras: [NamedCamera]) {
         let radius: Float = OverlayGeometry.sceneRadius(bounds: bounds)
         let plainCameras: [Camera] = cameras.map { $0.camera }
-        let frustumSize: Float = OverlayGeometry.frustumSize(bounds: bounds)
+        // Dense camera paths (a video gives hundreds of cameras) would overlap into one solid shape at the scene-based
+        // size. The frusta stay below half the typical distance between neighbouring cameras.
+        let frustumSize: Float = min(OverlayGeometry.frustumSize(bounds: bounds),
+                                     0.5 * Self.typicalSpacing(plainCameras.map { $0.center }))
         self.sceneRadius = radius
         self.grid = OverlayGeometry.groundGrid(bounds: bounds, upAxis: upAxis)
         self.frusta = OverlayGeometry.cameraFrusta(cameras: plainCameras, size: frustumSize)
         self.cameraCentres = plainCameras.map { $0.center }
         self.cameraNames = cameras.map { $0.name }
+    }
+
+    /// Median distance from each camera to its nearest neighbour, sampled for long paths. Infinity for fewer than two
+    /// cameras, so the scene-based size applies.
+    static func typicalSpacing(_ centres: [SIMD3<Float>]) -> Float {
+        guard centres.count >= 2 else {
+            return .infinity
+        }
+        let stride: Int = max(1, centres.count / 64)
+        var nearest: [Float] = []
+        var index: Int = 0
+        while index < centres.count {
+            var best: Float = .infinity
+            for other in 0 ..< centres.count where other != index {
+                let d: Float = simd_distance(centres[index], centres[other])
+                if d > 0, d < best {
+                    best = d
+                }
+            }
+            if best.isFinite {
+                nearest.append(best)
+            }
+            index += stride
+        }
+        guard !nearest.isEmpty else {
+            return .infinity
+        }
+        return nearest.sorted()[nearest.count / 2]
     }
 
     /// Grid lines at this distance from the eye have the lowest opacity.
@@ -171,7 +203,8 @@ struct ViewportOverlay: View {
                 others.addLine(to: point(line.end))
             }
         }
-        context.stroke(others, with: .color(Color.orange.opacity(0.85)), lineWidth: 1)
+        // Inactive cameras recede so the scene stays readable; the active one stands out.
+        context.stroke(others, with: .color(Color.orange.opacity(0.45)), lineWidth: 0.75)
         context.stroke(selected, with: .color(Color.accentColor), lineWidth: 2)
     }
 

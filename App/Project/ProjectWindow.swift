@@ -41,28 +41,28 @@ struct ProjectWindow: View {
                     }
                 }
                 .animation(.default, value: ProjectActivity.current(model: model, pipeline: pipeline)?.title)
+                // On the detail column, so the items sit over the viewport and never crowd into the sidebar's title bar.
+                .toolbar {
+                    if let viewer = model.viewer {
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            EditModeToggle(model: viewer)
+                            CleanUpButton(model: viewer)
+                            ExportButton(model: viewer, defaultName: name, onFailure: { model.errorMessage = $0 })
+                        }
+                    }
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
+                    ToolbarItem(placement: .primaryAction) {
+                        Toggle(isOn: $isInspectorPresented) {
+                            Label("Inspector", systemImage: "sidebar.trailing")
+                        }
+                        .help(isInspectorPresented ? "Hide the inspector" : "Show the inspector")
+                    }
+                }
         }
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                ProjectStatusView(contents: contents, model: model, pipeline: pipeline)
-            }
-            if let viewer = model.viewer {
-                ToolbarItem {
-                    EditModeToggle(model: viewer)
-                }
-                ToolbarItem {
-                    CleanUpButton(model: viewer)
-                }
-                ToolbarItem {
-                    ExportButton(model: viewer, defaultName: name, onFailure: { model.errorMessage = $0 })
-                }
-            }
-            ToolbarItem {
-                Toggle(isOn: $isInspectorPresented) {
-                    Label("Inspector", systemImage: "sidebar.trailing")
-                }
-            }
-        }
+        // The running step or the step the project is at, as the window subtitle: no toolbar space taken.
+        .navigationSubtitle(statusSubtitle(for: contents))
+        // Below this the viewport gets too narrow to read next to the sidebar and the inspector.
+        .frame(minWidth: 1000, minHeight: 620)
         .inspector(isPresented: $isInspectorPresented) {
             ProjectInspector(document: document, model: model, pipeline: pipeline)
                 .inspectorColumnWidth(min: 240, ideal: 300, max: 380)
@@ -120,6 +120,13 @@ struct ProjectWindow: View {
         } message: {
             Text("The images, poses and trained models in this project are replaced by the dropped items. Training settings stay.")
         }
+    }
+
+    private func statusSubtitle(for contents: ProjectContents) -> String {
+        if let activity = ProjectActivity.current(model: model, pipeline: pipeline) {
+            return "\(activity.title): \(activity.detail)"
+        }
+        return ProjectActivity.stage(contents: contents, model: model, pipeline: pipeline)
     }
 
     /// What the Project menu can do in this window, matching the Workflow tab's buttons.
