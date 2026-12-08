@@ -9,14 +9,11 @@ struct CaptureTab: View {
     let model: ProjectModel
     let pipeline: PipelineModel
     let mode: InspectorMode
-    @AppStorage("inspector.depthModelExpanded") private var isDepthModelExpanded: Bool = false
-    @AppStorage("inspector.poseFreeModelExpanded") private var isPoseFreeModelExpanded: Bool = false
-    @AppStorage("inspector.lingBotModelExpanded") private var isLingBotModelExpanded: Bool = false
-
+    /// Sections only: the Workflow tab puts them in its form, before the point cloud and splat steps.
     var body: some View {
         let manifest: ProjectManifest = document.wrappedValue.contents.manifest
         let hasImages: Bool = !manifest.imageFiles.isEmpty
-        Form {
+        Group {
             PipelineStepList(manifest: manifest, pipeline: pipeline, project: model)
             if hasImages {
                 captureSection(manifest: manifest)
@@ -24,18 +21,7 @@ struct CaptureTab: View {
             } else {
                 PipelineInspector(document: document, project: model, pipeline: pipeline)
             }
-            if mode == .expert {
-                DepthModelSection(pipeline: pipeline,
-                                  document: document,
-                                  isTraining: model.isTraining,
-                                  isExpanded: $isDepthModelExpanded)
-                PoseFreeModelSection(pipeline: pipeline, isExpanded: $isPoseFreeModelExpanded)
-            }
-            if mode == .expert || pipeline.poseMethodPreference == .lingBot {
-                LingBotModelSection(pipeline: pipeline, isExpanded: $isLingBotModelExpanded)
-            }
         }
-        .formStyle(.grouped)
     }
 
     /// Photo count (with the excluded ones taken out), source and poses.
@@ -46,7 +32,7 @@ struct CaptureTab: View {
         let imageText: String = excluded.isEmpty
             ? total.formatted()
             : "\(used.formatted()) of \(total.formatted()) used"
-        return Section("Capture") {
+        return Section("1 · Capture and Poses") {
             LabeledContent("Images", value: imageText)
             LabeledContent("Source", value: sourceName(manifest))
             if let summary = pipeline.poseSummary {

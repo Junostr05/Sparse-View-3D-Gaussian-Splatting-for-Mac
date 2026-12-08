@@ -134,7 +134,7 @@ struct PipelineInspector: View {
     // MARK: - Sections
 
     private var entrySection: some View {
-        Section("Add a Capture") {
+        Section("1 · Add a Capture") {
             Button("Photos\u{2026}") {
                 choice = .photos
             }
@@ -158,7 +158,7 @@ struct PipelineInspector: View {
     }
 
     private var framesSection: some View {
-        Section("Frames") {
+        Section("1 · Frames") {
             if pipeline.isScanning {
                 HStack(spacing: 8) {
                     ProgressView()
@@ -210,7 +210,7 @@ struct PipelineInspector: View {
     }
 
     private var posesSection: some View {
-        Section("Poses") {
+        Section("2 · Poses") {
             Picker("Method", selection: methodBinding) {
                 ForEach(PoseMethodPreference.allCases, id: \.self) { preference in
                     Text(preference.title)
@@ -227,10 +227,8 @@ struct PipelineInspector: View {
                     .foregroundStyle(.secondary)
             }
             if pipeline.isEstimating {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(pipeline.estimationStatus ?? "Estimating poses\u{2026}")
+                TaskProgressRow(status: pipeline.estimationStatus ?? "Estimating poses\u{2026}") {
+                    pipeline.cancelEstimation()
                 }
             } else {
                 Button("Estimate Poses") {

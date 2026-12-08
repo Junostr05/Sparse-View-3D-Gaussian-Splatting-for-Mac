@@ -1,8 +1,8 @@
 import SwiftUI
 import SplatCore
 
-/// The Train tab: the training section (preset, Train, Continue, Pause and Stop, progress and the dashboard) and,
-/// in Expert mode, the Sparse-View Quality and Quality groups. Needs photos in the project.
+/// Steps 3 and 4 of the workflow: the point cloud and the optional Gaussian splat (TrainingSection) and, in Expert mode,
+/// the Sparse-View Quality and Quality groups. Sections only: the Workflow tab puts them in its form.
 struct TrainTab: View {
     let document: Binding<ProjectDocument>
     let model: ProjectModel
@@ -13,7 +13,7 @@ struct TrainTab: View {
 
     var body: some View {
         let hasImages: Bool = !document.wrappedValue.contents.manifest.imageFiles.isEmpty
-        Form {
+        Group {
             if hasImages {
                 TrainingSection(document: document, model: model, mode: mode)
                 if mode == .expert {
@@ -25,13 +25,13 @@ struct TrainTab: View {
                 }
             } else {
                 Section {
-                    Text("Add a capture in the Capture tab first. Training needs photos.")
+                    Text("Steps 3 and 4 (point cloud and Gaussian splat) open once the capture has poses.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                } header: {
+                    Text("3 · Point Cloud")
                 }
             }
-            // INTEGRATION POINT: train tab (batch queue goes here)
         }
-        .formStyle(.grouped)
     }
 }

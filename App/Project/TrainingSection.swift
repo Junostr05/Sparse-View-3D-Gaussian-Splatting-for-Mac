@@ -32,7 +32,7 @@ struct TrainingSection: View {
             // The live charts and figures; hidden until a run has produced history.
             TrainingDashboardView(model: model)
             } header: {
-                Text("Gaussian Splat")
+                Text("4 · Gaussian Splat")
             }
         }
     }
@@ -70,19 +70,10 @@ struct TrainingSection: View {
             .help("Which method builds the point cloud. LingBot-Map needs LingBot-Map poses.")
             LabeledContent("Depth", value: model.depthEstimatorNote ?? "Chosen in the Depth Model section")
             if model.isBuildingCloud {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text(model.pointCloudStatus ?? "Generating\u{2026}")
-                        .monospacedDigit()
-                }
-                .accessibilityElement(children: .combine)
-                depthPreviewRow
-                Button("Cancel", role: .cancel) {
+                TaskProgressRow(status: model.pointCloudStatus ?? "Generating\u{2026}") {
                     model.cancelPointCloud()
                 }
-                .buttonStyle(.bordered)
-                .help("Stop generating. Nothing changes in the project.")
+                depthPreviewRow
             } else {
                 Button("Generate Point Cloud") {
                     model.showDenseCloud(document: document)
@@ -95,7 +86,7 @@ struct TrainingSection: View {
                 LabeledContent("Points", value: summary)
             }
         } header: {
-            Text("Point Cloud")
+            Text("3 · Point Cloud")
         }
     }
 
