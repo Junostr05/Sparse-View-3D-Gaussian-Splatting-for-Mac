@@ -55,12 +55,16 @@ public struct LingBotPoseProvider: PoseProvider {
 
         let model: GCTStream = Self.makeModel()
         let poseEncoding: MLXArray
+        let depthValues: [Float]
+        let confidenceValues: [Float]
         do {
             _ = try LingBotWeightLoader.load(into: model, from: weightsURL.path)
             let predictions: GCTStreamPredictions = try model.inferenceStreaming(
                 images: inputImages, numScaleFrames: min(4, prepared.count), keyframeInterval: 1)
             poseEncoding = predictions.poseEnc
-            eval(poseEncoding)
+            eval(poseEncoding, predictions.depth, predictions.depthConf)
+            depthValues = predictions.depth.asArray(Float.self)
+            confidenceValues = predictions.depthConf.asArray(Float.self)
         } catch {
             throw .failed(reason: "LingBot-Map inference failed: \(error)")
         }
@@ -77,11 +81,12 @@ public struct LingBotPoseProvider: PoseProvider {
         }
         let rotations: MLXArray = matToQuat(converted.extrinsics[.ellipsis, 0 ..< 3, 0 ..< 3])
         let translations: MLXArray = converted.extrinsics[.ellipsis, 0 ..< 3, 3]
-        eval(rotations, translations, intrinsicsArray)
+        eval(rotations, translations, intrinsicsArray, converted.extrinsics)
 
         let quaternionValues: [Float] = rotations.asArray(Float.self)
         let translationValues: [Float] = translations.asArray(Float.self)
         let intrinsicValues: [Float] = intrinsicsArray.asArray(Float.self)
+        let extrinsicValues: [Float] = converted.extrinsics.asArray(Float.self)
 
         // Intrinsics refer to the model input. Scale them back to the upright frame size, and move the principal point
         // by the crop, as the resize and crop were applied to the frame.
@@ -122,7 +127,60 @@ public struct LingBotPoseProvider: PoseProvider {
                 translation: translation))
         }
 
-        return PoseEstimationResult(cameras: cameras, images: images, points: [])
+        // The model's own depth and poses give points in the scale of its depth. Dense initialization needs such points
+        // to make the relative depth metric; without them every view falls back to random points in a box.
+        let points: [EstimatedPoint] = Self.backProjectedPoints(
+            frames: prepared, depth: depthValues, confidence: confidenceValues,
+            extrinsics: extrinsicValues, intrinsics: intrinsicValues,
+            width: first.width, height: first.height)
+
+        return PoseEstimationResult(cameras: cameras, images: images, points: points)
+    }
+
+    /// Points back-projected from the model's depth with its own intrinsics and extrinsics, every fourth pixel of
+    /// every frame, colored from the frame. Positions are world points: x_world = Rᵀ (x_camera − t).
+    static func backProjectedPoints(frames: [LingBotPreprocessing.Frame], depth: [Float], confidence: [Float],
+                                    extrinsics: [Float], intrinsics: [Float],
+                                    width: Int, height: Int) -> [EstimatedPoint] {
+        let step: Int = 4
+        let planeCount: Int = width * height
+        var points: [EstimatedPoint] = []
+        for (index, frame) in frames.enumerated() {
+            let e: Int = index * 12
+            let k: Int = index * 9
+            let fx: Double = Double(intrinsics[k])
+            let fy: Double = Double(intrinsics[k + 4])
+            let cx: Double = Double(intrinsics[k + 2])
+            let cy: Double = Double(intrinsics[k + 5])
+            // Extrinsics rows are [R | t]: R[j][i] = e[j * 4 + i], t[j] = e[j * 4 + 3].
+            let t: [Double] = [Double(extrinsics[e + 3]), Double(extrinsics[e + 7]), Double(extrinsics[e + 11])]
+            for v in stride(from: 0, to: height, by: step) {
+                for u in stride(from: 0, to: width, by: step) {
+                    let pixel: Int = v * width + u
+                    let d: Double = Double(depth[index * planeCount + pixel])
+                    let c: Float = confidence[index * planeCount + pixel]
+                    guard d.isFinite, d > 0, c.isFinite, c > 0 else {
+                        continue
+                    }
+                    let camera: [Double] = [(Double(u) - cx) / fx * d, (Double(v) - cy) / fy * d, d]
+                    let q: [Double] = [camera[0] - t[0], camera[1] - t[1], camera[2] - t[2]]
+                    var world: [Double] = [0, 0, 0]
+                    for i in 0 ..< 3 {
+                        for j in 0 ..< 3 {
+                            world[i] += Double(extrinsics[e + j * 4 + i]) * q[j]
+                        }
+                    }
+                    let rgb: [Float] = frame.rgb
+                    let color: SIMD3<UInt8> = SIMD3<UInt8>(
+                        UInt8(max(0, min(255, (rgb[pixel * 3] * 255).rounded()))),
+                        UInt8(max(0, min(255, (rgb[pixel * 3 + 1] * 255).rounded()))),
+                        UInt8(max(0, min(255, (rgb[pixel * 3 + 2] * 255).rounded()))))
+                    points.append(EstimatedPoint(position: SIMD3<Double>(world[0], world[1], world[2]),
+                                                 color: color, error: 0))
+                }
+            }
+        }
+        return points
     }
 
     /// The model with the configuration of the PyTorch reference run (`run_variant.py`).
