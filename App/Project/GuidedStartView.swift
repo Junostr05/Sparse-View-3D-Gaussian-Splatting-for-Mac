@@ -6,6 +6,7 @@ import SplatIO
 private enum GuideStep: Int, CaseIterable, Identifiable {
     case addCapture = 1
     case estimatePoses
+    case pointCloud
     case train
     case explore
 
@@ -15,7 +16,8 @@ private enum GuideStep: Int, CaseIterable, Identifiable {
         switch self {
         case .addCapture: "Add your capture"
         case .estimatePoses: "Estimate poses"
-        case .train: "Train the splat"
+        case .pointCloud: "Generate the point cloud"
+        case .train: "Train the splat (optional)"
         case .explore: "Explore, edit and export"
         }
     }
@@ -23,8 +25,9 @@ private enum GuideStep: Int, CaseIterable, Identifiable {
     var sentence: String {
         switch self {
         case .addCapture: "Add photos, a video, or a COLMAP or ARKit capture."
-        case .estimatePoses: "Poses are estimated automatically from the photos on this Mac."
-        case .train: "Training fits the 3D scene to your photos. Progress shows here and in the inspector."
+        case .estimatePoses: "Find where each image was taken, on this Mac."
+        case .pointCloud: "Build the scene as points from the depth of every image. Nothing is trained yet."
+        case .train: "Fit Gaussians to your images for a photoreal scene."
         case .explore: "Orbit the scene, delete what you do not want, and save an image, a video or a .ply, .splat or .spz file."
         }
     }
@@ -33,6 +36,7 @@ private enum GuideStep: Int, CaseIterable, Identifiable {
         switch self {
         case .addCapture: "photo.on.rectangle.angled"
         case .estimatePoses: "camera.viewfinder"
+        case .pointCloud: "circle.grid.3x3"
         case .train: "sparkles"
         case .explore: "cube.transparent"
         }
@@ -95,7 +99,7 @@ struct GuidedStartView: View {
     /// pose estimate put pose estimation next; an empty project starts at the capture.
     private func currentStep(contents: ProjectContents) -> GuideStep {
         if !contents.manifest.imageFiles.isEmpty {
-            return .train
+            return model.pointCloudSummary == nil ? .pointCloud : .train
         }
         if pipeline.source != nil || pipeline.hasCandidates {
             return .estimatePoses
@@ -170,6 +174,8 @@ struct GuidedStartView: View {
             captureChoices
         case .estimatePoses:
             poseAction
+        case .pointCloud:
+            pointCloudAction(contents: contents)
         case .train:
             trainAction(contents: contents)
         case .explore:
@@ -202,10 +208,6 @@ struct GuidedStartView: View {
                 .help("A folder with capture.json and the images it names.")
             }
             .buttonStyle(.bordered)
-            Text("Photos: a folder of images. Video: a movie file. COLMAP: a folder with sparse/0 and an images folder. ARKit: a folder with capture.json and its images.")
-                .font(.footnote)
-                .foregroundStyle(Color.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -215,7 +217,9 @@ struct GuidedStartView: View {
             if pipeline.isScanning {
                 progressLine("Reading the photos\u{2026}")
             } else if pipeline.isEstimating {
-                progressLine(pipeline.estimationStatus ?? "Estimating poses\u{2026}")
+                TaskProgressRow(status: pipeline.estimationStatus ?? "Estimating poses\u{2026}") {
+                    pipeline.cancelEstimation()
+                }
             } else {
                 Button("Estimate Poses") {
                     pipeline.estimatePoses(document: document, project: model)
@@ -236,10 +240,9 @@ struct GuidedStartView: View {
     private func trainAction(contents: ProjectContents) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if model.isTraining {
-                progressLine(trainingStatus)
-                Text("Pause or stop the run in the inspector.")
-                    .font(.footnote)
-                    .foregroundStyle(Color.secondary)
+                TaskProgressRow(status: trainingStatus) {
+                    model.stop()
+                }
             } else if model.canContinue(contents) {
                 Button("Continue Training") {
                     model.continueTraining(document: document)
@@ -252,6 +255,28 @@ struct GuidedStartView: View {
                 }
                 .buttonStyle(.glassProminent)
                 .help("Reconstruct the scene from the imported photos with the current preset.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func pointCloudAction(contents: ProjectContents) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if model.isBuildingCloud {
+                TaskProgressRow(status: model.pointCloudStatus ?? "Generating\u{2026}") {
+                    model.cancelPointCloud()
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Button("Generate Point Cloud") {
+                        model.showDenseCloud(document: document)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .disabled(model.isTraining)
+                    .help("Builds the scene as points and shows it in the viewport. Nothing is trained.")
+                    trainAction(contents: contents)
+                        .buttonStyle(.bordered)
+                }
             }
         }
     }

@@ -25,6 +25,7 @@ struct SparseSplatApp: App {
         .commands {
             LibraryCommands(store: library)
             PaletteCommands()
+            ProjectCommands()
             AcknowledgementsCommands()
         }
 

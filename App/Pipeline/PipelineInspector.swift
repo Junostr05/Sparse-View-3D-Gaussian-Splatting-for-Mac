@@ -249,9 +249,23 @@ struct PipelineInspector: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Text("Apple Photogrammetry registers the selected frames on this Mac. Automatic falls back to Depth Anything 3 when its package is installed. If the frames still cannot be registered, import a COLMAP folder instead.")
+            Text(Self.methodSummary(pipeline.poseMethodPreference))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// One line on what the chosen pose method does and when it fits.
+    static func methodSummary(_ preference: PoseMethodPreference) -> String {
+        switch preference {
+        case .automatic:
+            return "Apple Photogrammetry first, then Depth Anything 3 if that fails."
+        case .apple:
+            return "Registers the frames on this Mac. The most accurate choice for photos."
+        case .depthAnything3:
+            return "Pose-free estimate. Works on hard captures; novel views are less sharp."
+        case .lingBot:
+            return "Streams the video in overlapping windows. Made for long videos."
         }
     }
 
@@ -648,18 +662,18 @@ struct LingBotModelSection: View {
     var body: some View {
         Section(isExpanded: isExpanded) {
             LabeledContent("LingBot-Map weights", value: statusText)
-            Text("LingBot-Map estimates camera poses from video. The app needs the converted MLX file lingbot-map-long-mlx-fp32.safetensors (about 4.6 GB, float32), not the original PyTorch checkpoint.")
+            Text("Poses and depth from video. Download and Convert fetches the 4.6 GB checkpoint from Hugging Face and prepares it on this Mac.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text("The button downloads the original checkpoint lingbot-map-long.pt (4.63 GB) from Hugging Face, checks its size and SHA-256, converts it here and deletes the download. It starts only when you press the button.")
+            DisclosureGroup("Details") {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("The download (lingbot-map-long.pt) is checked by size and SHA-256, converted to lingbot-map-long-mlx-fp32.safetensors and then deleted.")
+                    Text("Licence: Apache-2.0 for the code and the checkpoint, per the repository and the model card. Hugging Face flags the file as suspicious (1 of 74 scanners); its pickle holds only the standard PyTorch callables the converter reads.")
+                    Text("To convert it yourself, use Tools/lingbot/convert_weights.py and import the .safetensors file.")
+                }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text("Licence: Apache-2.0 for the code and the checkpoint, as stated in the repository and on the model card. Hugging Face flags the file as suspicious (1 of 74 scanners reports it); its pickle contents are the standard PyTorch callables the converter reads.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Text("Or convert the checkpoint yourself with Tools/lingbot/convert_weights.py and import the .safetensors file below.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            }
             if !Self.hasRecommendedMemory {
                 Text("This Mac has less than 16 GB of memory. LingBot-Map may run out of memory. You can still start it.")
                     .font(.footnote)
