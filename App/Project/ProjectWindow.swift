@@ -79,6 +79,7 @@ struct ProjectWindow: View {
                 ActiveProjectTraining.set(url, training: training)
             }
         }
+        .focusedSceneValue(\.projectActions, projectActions(for: contents))
         .commandPalette { openWindow in
             CommandRegistry.projectWindowCommands(viewer: model.viewer, project: model, document: document,
                                                   openWindow: openWindow, queue: queue, projectURL: packageURL)
@@ -105,6 +106,35 @@ struct ProjectWindow: View {
         } message: {
             Text("The images, poses and trained models in this project are replaced by the dropped items. Training settings stay.")
         }
+    }
+
+    /// What the Project menu can do in this window, matching the Workflow tab's buttons.
+    private func projectActions(for contents: ProjectContents) -> ProjectActions {
+        let hasImages: Bool = !contents.manifest.imageFiles.isEmpty
+        let busy: Bool = model.isTraining || model.isBuildingCloud || pipeline.isEstimating
+        return ProjectActions(
+            canEstimatePoses: !hasImages && pipeline.canEstimatePoses,
+            estimatePoses: { pipeline.estimatePoses(document: document, project: model) },
+            canGeneratePointCloud: hasImages && !busy,
+            generatePointCloud: { model.showDenseCloud(document: document) },
+            canTrain: hasImages && !busy,
+            train: {
+                if model.canContinue(document.wrappedValue.contents) {
+                    model.continueTraining(document: document)
+                } else {
+                    model.startTraining(document: document)
+                }
+            },
+            canStop: busy,
+            stop: {
+                if pipeline.isEstimating {
+                    pipeline.cancelEstimation()
+                } else if model.isBuildingCloud {
+                    model.cancelPointCloud()
+                } else if model.isTraining {
+                    model.stop()
+                }
+            })
     }
 
     private var isConfirmingReplace: Binding<Bool> {

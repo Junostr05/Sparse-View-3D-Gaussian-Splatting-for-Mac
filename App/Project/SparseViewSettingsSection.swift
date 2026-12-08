@@ -43,7 +43,7 @@ struct SparseViewSettingsSection: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else {
-                Text("Needs depth. Import depth maps, or download the depth model under Depth Model.")
+                Text("Needs depth. Import depth maps, or download a depth model in Settings › Models.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

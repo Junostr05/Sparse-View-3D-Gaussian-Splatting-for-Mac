@@ -96,9 +96,6 @@ struct ProjectInspector: View {
                 .labelsHidden()
                 .fixedSize()
                 .help("Basic shows the essentials. Expert shows every setting, in groups you can collapse.")
-                Text(mode == .basic ? "Essentials" : "Every setting")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
             }
         }
