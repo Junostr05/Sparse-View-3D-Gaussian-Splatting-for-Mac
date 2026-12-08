@@ -58,6 +58,8 @@ public enum InputKind: String, Codable, Sendable {
 public enum PoseMethod: String, Codable, Sendable {
     case apple
     case depthAnything3
+    /// LingBot-Map (MLX), video input only.
+    case lingBot
 }
 
 extension UpAxis {

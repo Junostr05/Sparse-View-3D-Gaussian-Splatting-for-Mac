@@ -11,6 +11,7 @@ struct CaptureTab: View {
     let mode: InspectorMode
     @AppStorage("inspector.depthModelExpanded") private var isDepthModelExpanded: Bool = false
     @AppStorage("inspector.poseFreeModelExpanded") private var isPoseFreeModelExpanded: Bool = false
+    @AppStorage("inspector.lingBotModelExpanded") private var isLingBotModelExpanded: Bool = false
 
     var body: some View {
         let manifest: ProjectManifest = document.wrappedValue.contents.manifest
@@ -29,6 +30,9 @@ struct CaptureTab: View {
                                   isTraining: model.isTraining,
                                   isExpanded: $isDepthModelExpanded)
                 PoseFreeModelSection(pipeline: pipeline, isExpanded: $isPoseFreeModelExpanded)
+            }
+            if mode == .expert || pipeline.poseMethodPreference == .lingBot {
+                LingBotModelSection(pipeline: pipeline, isExpanded: $isLingBotModelExpanded)
             }
         }
         .formStyle(.grouped)

@@ -6,6 +6,7 @@ import SwiftUI
 import SplatCore
 import SplatDepth
 import SplatIO
+import SplatLingBot
 
 /// Blocking work of the input pipeline. Every function runs off the main actor (`@concurrent`) and
 /// passes only Sendable values back.
@@ -95,7 +96,8 @@ nonisolated enum PipelineWork {
                               base: ProjectContents,
                               inputKind: InputKind,
                               preference: PoseMethodPreference,
-                              da3Package: AvailablePackage?) async -> PoseRun {
+                              da3Package: AvailablePackage?,
+                              lingBotWeights: URL?) async -> PoseRun {
         let apple: ApplePhotogrammetryPoseProvider = ApplePhotogrammetryPoseProvider()
         let depthAnything: DepthAnything3PoseProvider? = da3Package.map {
             DepthAnything3PoseProvider(packageURL: $0.url, isBundled: $0.isBundled)
@@ -114,6 +116,14 @@ nonisolated enum PipelineWork {
                 return .failed("The Depth Anything 3 model is not installed. Import it in the Pose-Free Model section.")
             }
             providers.append(depthAnything)
+        case .lingBot:
+            guard inputKind == .video else {
+                return .failed("LingBot-Map works on videos only. Choose Apple Photogrammetry for photos.")
+            }
+            guard let lingBotWeights else {
+                return .failed("The LingBot-Map weights are not imported. Import the converted file in the Poses section.")
+            }
+            providers.append(LingBotPoseProvider(weightsURL: lingBotWeights))
         }
 
         let chain = PoseProviderChain(providers: providers)
@@ -123,7 +133,14 @@ nonisolated enum PipelineWork {
         }
         switch outcome {
         case .success(let result, let providerName, let attempts):
-            let method: PoseMethod = providerName == depthAnything?.name ? .depthAnything3 : .apple
+            let method: PoseMethod
+            if providerName == depthAnything?.name {
+                method = .depthAnything3
+            } else if providerName == LingBotPoseProvider.providerName {
+                method = .lingBot
+            } else {
+                method = .apple
+            }
             let contents: ProjectContents = ProjectBundle.importEstimatedPoses(frames: frames,
                                                                                result: result,
                                                                                inputKind: inputKind,
@@ -220,12 +237,15 @@ nonisolated enum PoseMethodPreference: String, CaseIterable, Sendable {
     case automatic
     case apple
     case depthAnything3
+    /// LingBot-Map (MLX). Video input only, and only when its converted weights are imported.
+    case lingBot
 
     var title: String {
         switch self {
         case .automatic: "Automatic"
         case .apple: "Apple Photogrammetry"
         case .depthAnything3: "Depth Anything 3"
+        case .lingBot: "LingBot-Map (Video)"
         }
     }
 }
@@ -301,6 +321,10 @@ final class PipelineModel {
     var da3PackageURL: URL? {
         da3Package?.url
     }
+    /// The converted LingBot-Map weights in the store, or `nil` when none are imported. Not bundled with the app.
+    private(set) var lingBotWeightsURL: URL?
+    private(set) var isImportingLingBot: Bool = false
+    private(set) var lingBotError: String?
     private(set) var isImportingDA3: Bool = false
     private(set) var da3Error: String?
 
@@ -323,6 +347,7 @@ final class PipelineModel {
     init() {
         modelStore = Self.makeModelStore()
         poseMethodPreference = Self.storedPoseMethodPreference()
+        lingBotWeightsURL = Self.lingBotStore()?.installedWeightsURL()
     }
 
     deinit {
@@ -344,7 +369,33 @@ final class PipelineModel {
         guard source != nil, !isScanning, !isEstimating, let plan else {
             return false
         }
+        if poseMethodPreference == .lingBot, !canUseLingBot {
+            return false
+        }
         return plan.selectedCount > 0
+    }
+
+    /// `true` when the input is a video. LingBot-Map works on videos only.
+    var isVideoSource: Bool {
+        if case .video? = source {
+            return true
+        }
+        return false
+    }
+
+    /// Why LingBot-Map cannot run on the current input, or `nil` when it can.
+    var lingBotUnavailableReason: String? {
+        if !isVideoSource {
+            return "LingBot-Map works on videos only. Choose Apple Photogrammetry for photos."
+        }
+        if lingBotWeightsURL == nil {
+            return "Import the converted LingBot-Map weights in the LingBot-Map section."
+        }
+        return nil
+    }
+
+    var canUseLingBot: Bool {
+        lingBotUnavailableReason == nil
     }
 
     /// The state of one depth model. Unchecked models report no status and no progress.
@@ -562,6 +613,7 @@ final class PipelineModel {
         let base: ProjectContents = document.wrappedValue.contents
         let preference: PoseMethodPreference = poseMethodPreference
         let depthAnything3Package: AvailablePackage? = da3Package
+        let lingBotWeights: URL? = lingBotWeightsURL
         let gen: Int = beginGeneration()
         estimationFailed = false
         errorMessage = nil
@@ -601,7 +653,8 @@ final class PipelineModel {
                                                                     base: base,
                                                                     inputKind: inputKind,
                                                                     preference: preference,
-                                                                    da3Package: depthAnything3Package)
+                                                                    da3Package: depthAnything3Package,
+                                                                    lingBotWeights: lingBotWeights)
                 guard gen == self.generation else { return }
                 self.finishEstimate(run, depth: depthByFrame, document: document, project: project)
             } catch {
@@ -710,6 +763,65 @@ final class PipelineModel {
     func setPoseMethodPreference(_ preference: PoseMethodPreference) {
         poseMethodPreference = preference
         UserDefaults.standard.set(preference.rawValue, forKey: Self.poseMethodDefaultsKey)
+    }
+
+    /// Where the converted LingBot-Map weights are stored: Application Support/SparseSplat/Models/lingbot-map.
+    static func lingBotStore() -> LingBotModelStore? {
+        guard let support = try? FileManager.default.url(for: .applicationSupportDirectory,
+                                                         in: .userDomainMask,
+                                                         appropriateFor: nil,
+                                                         create: true) else {
+            return nil
+        }
+        let root: URL = support
+            .appending(path: "SparseSplat", directoryHint: .isDirectory)
+            .appending(path: "Models", directoryHint: .isDirectory)
+            .appending(path: "lingbot-map", directoryHint: .isDirectory)
+        return LingBotModelStore(rootDirectory: root)
+    }
+
+    /// Re-reads whether the converted LingBot-Map weights are imported.
+    func refreshLingBot() {
+        lingBotWeightsURL = Self.lingBotStore()?.installedWeightsURL()
+    }
+
+    /// Checks and copies the user's converted LingBot-Map file into the store. The copy runs off the main actor.
+    /// Failures are reported in `lingBotError`.
+    func importLingBot(from url: URL) async {
+        guard !isImportingLingBot, !isEstimating, let store = Self.lingBotStore() else {
+            return
+        }
+        isImportingLingBot = true
+        lingBotError = nil
+        let scoped: Bool = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        do {
+            try await Task.detached(priority: .utility) {
+                try store.importWeights(from: url)
+            }.value
+        } catch {
+            lingBotError = Self.errorText(error)
+        }
+        isImportingLingBot = false
+        refreshLingBot()
+    }
+
+    /// Deletes the imported LingBot-Map weights. Not allowed while poses are being estimated.
+    func removeLingBot() {
+        guard !isImportingLingBot, !isEstimating, let store = Self.lingBotStore() else {
+            return
+        }
+        lingBotError = nil
+        do {
+            try store.removeWeights()
+        } catch {
+            lingBotError = Self.errorText(error)
+        }
+        refreshLingBot()
     }
 
     /// Reads the Depth Anything 3 package state from the store: the imported copy, else the bundled one.
