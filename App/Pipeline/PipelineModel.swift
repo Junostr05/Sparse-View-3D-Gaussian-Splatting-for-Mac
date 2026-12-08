@@ -833,6 +833,15 @@ final class PipelineModel {
     }
 
     /// Stops a running download. The conversion step is not interrupted once it has started.
+    /// Stops the running pose estimation. LingBot-Map stops after the window it is in; nothing is imported.
+    func cancelEstimation() {
+        guard isEstimating else {
+            return
+        }
+        estimationStatus = "Cancelling\u{2026}"
+        work?.cancel()
+    }
+
     func cancelLingBotInstall() {
         lingBotInstallTask?.cancel()
     }

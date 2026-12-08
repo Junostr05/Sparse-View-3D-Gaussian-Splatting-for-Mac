@@ -19,10 +19,11 @@ enum InspectorMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// The four tabs of the project inspector. The selected tab is kept per window in `@SceneStorage`.
+/// The three tabs of the project inspector. Workflow holds the reconstruction steps in order (capture, poses, point
+/// cloud, Gaussian splat); View and Export act on the result. The selected tab is kept per window in `@SceneStorage`;
+/// a value stored by the earlier Capture and Train tabs falls back to Workflow.
 enum InspectorTab: String, CaseIterable, Identifiable {
-    case capture
-    case train
+    case workflow
     case view
     case export
 
@@ -30,8 +31,7 @@ enum InspectorTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .capture: "Capture"
-        case .train: "Train"
+        case .workflow: "Workflow"
         case .view: "View"
         case .export: "Export"
         }
@@ -46,7 +46,7 @@ struct ProjectInspector: View {
     let model: ProjectModel
     let pipeline: PipelineModel
     @AppStorage("inspectorMode") private var mode: InspectorMode = .basic
-    @SceneStorage("project.inspectorTab") private var selectedTab: InspectorTab = .capture
+    @SceneStorage("project.inspectorTab") private var selectedTab: InspectorTab = .workflow
 
     var body: some View {
         VStack(spacing: 0) {
@@ -66,7 +66,7 @@ struct ProjectInspector: View {
         }
         .onChange(of: model.isTraining) { _, isTraining in
             if isTraining {
-                selectedTab = .train
+                selectedTab = .workflow
             }
         }
     }
@@ -112,10 +112,8 @@ struct ProjectInspector: View {
     @ViewBuilder
     private var tabContent: some View {
         switch selectedTab {
-        case .capture:
-            CaptureTab(document: document, model: model, pipeline: pipeline, mode: mode)
-        case .train:
-            TrainTab(document: document, model: model, pipeline: pipeline, mode: mode)
+        case .workflow:
+            WorkflowTab(document: document, model: model, pipeline: pipeline, mode: mode)
         case .view:
             ViewTab(model: model, mode: mode)
         case .export:

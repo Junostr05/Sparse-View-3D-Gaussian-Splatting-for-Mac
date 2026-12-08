@@ -43,6 +43,9 @@ public struct LingBotPoseProvider: PoseProvider {
         var workBefore: Int = 0
         var merged: PoseEstimationResult?
         for (index, range) in ranges.enumerated() {
+            if Task.isCancelled {
+                throw .cancelled
+            }
             let offset: Int = workBefore
             let windowNumber: Int = index + 1
             let windowCount: Int = ranges.count
