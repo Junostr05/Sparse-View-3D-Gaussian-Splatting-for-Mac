@@ -49,7 +49,7 @@ struct SparseSplatApp: App {
         .defaultLaunchBehavior(.suppressed)
 
         Settings {
-            LibrarySettingsView(folder: folder)
+            SettingsView(folder: folder)
         }
     }
 }

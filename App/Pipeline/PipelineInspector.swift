@@ -225,6 +225,12 @@ struct PipelineInspector: View {
                 Text(reason)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                if pipeline.lingBotWeightsURL == nil {
+                    SettingsLink {
+                        Text("Manage Models\u{2026}")
+                    }
+                    .buttonStyle(.bordered)
+                }
             }
             if pipeline.isEstimating {
                 TaskProgressRow(status: pipeline.estimationStatus ?? "Estimating poses\u{2026}") {
@@ -445,22 +451,47 @@ extension DepthEstimatorKind {
     }
 }
 
+/// The depth models on this Mac: one row per downloadable model, with Download, Cancel and Remove. Lives in
+/// Settings › Models; the choice of estimator for a project sits in its point cloud step (DepthEstimatorRow).
 struct DepthModelSection: View {
     let pipeline: PipelineModel
-    let document: Binding<ProjectDocument>
     let isTraining: Bool
     let isExpanded: Binding<Bool>
 
     var body: some View {
-        let selected: DepthEstimatorKind = document.wrappedValue.contents.manifest.training.depthPrior.estimator
         Section(isExpanded: isExpanded) {
-            Picker("Depth estimator", selection: estimatorBinding) {
+            Text("Gives depth guidance to projects without depth maps. Depth Anything 3 \u{00A9} ByteDance, Apache-2.0; converted to Core ML and quantised by SparseSplat.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            ForEach(PipelineModel.depthDescriptors, id: \.id) { descriptor in
+                DepthModelRow(pipeline: pipeline, descriptor: descriptor, isTraining: isTraining)
+            }
+        } header: {
+            Text("Depth Models")
+        }
+        .task {
+            await pipeline.refreshDepthStatus()
+            await pipeline.refreshDA3Package()
+        }
+    }
+}
+
+/// The depth estimator a project uses, in its point cloud step. Says what is missing and links to Settings.
+struct DepthEstimatorRow: View {
+    let pipeline: PipelineModel
+    let document: Binding<ProjectDocument>
+    let isTraining: Bool
+
+    var body: some View {
+        let selected: DepthEstimatorKind = document.wrappedValue.contents.manifest.training.depthPrior.estimator
+        Group {
+            Picker("Depth model", selection: estimatorBinding) {
                 ForEach(DepthEstimatorKind.allCases, id: \.self) { kind in
                     Text(kind.pickerTitle).tag(kind)
                 }
             }
             .disabled(isTraining)
-            .help("The model that estimates depth for each photo. Its name and size are listed below.")
+            .help("The model that estimates depth for each image. Manage the models in Settings › Models.")
             if selected == .automatic {
                 Text("Uses Depth Anything 3 when its package is available (bundled or imported), otherwise Depth Anything V2 Small.")
                     .font(.footnote)
@@ -472,10 +503,10 @@ struct DepthModelSection: View {
                     .foregroundStyle(.secondary)
             } else if !pipeline.isDepthReady(selected) {
                 Text(selected == .lingBot
-                     ? "Needs the LingBot-Map weights. Download and convert them in the LingBot-Map section first."
+                     ? "Needs the LingBot-Map weights. Get them in Settings › Models."
                      : selected.needsImportedPackage
-                     ? "Needs the pose-free model package. Import it in the Pose-Free Model section first."
-                     : "Download the model first to use it for depth.")
+                     ? "Needs the Depth Anything 3 package. Import it in Settings › Models."
+                     : "Download this model in Settings › Models.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else if selected == .lingBot {
@@ -487,17 +518,12 @@ struct DepthModelSection: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            Text("Gives depth guidance to projects without depth maps. Used by training when the depth prior is on.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Text("Depth Anything 3 \u{00A9} ByteDance, Apache-2.0; converted to Core ML and quantised by SparseSplat.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            ForEach(PipelineModel.depthDescriptors, id: \.id) { descriptor in
-                DepthModelRow(pipeline: pipeline, descriptor: descriptor, isTraining: isTraining)
+            if !pipeline.isDepthReady(selected) {
+                SettingsLink {
+                    Text("Manage Models\u{2026}")
+                }
+                .buttonStyle(.bordered)
             }
-        } header: {
-            Text("Depth Model")
         }
         .task {
             await pipeline.refreshDepthStatus()

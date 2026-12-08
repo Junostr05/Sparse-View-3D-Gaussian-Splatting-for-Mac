@@ -15,7 +15,7 @@ struct TrainTab: View {
         let hasImages: Bool = !document.wrappedValue.contents.manifest.imageFiles.isEmpty
         Group {
             if hasImages {
-                TrainingSection(document: document, model: model, mode: mode)
+                TrainingSection(document: document, model: model, pipeline: pipeline, mode: mode)
                 if mode == .expert {
                     SparseViewSettingsSection(document: document,
                                               model: model,
