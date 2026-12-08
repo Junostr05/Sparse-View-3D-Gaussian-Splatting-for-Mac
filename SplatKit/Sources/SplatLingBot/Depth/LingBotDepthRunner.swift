@@ -57,7 +57,9 @@ public enum LingBotDepthRunner {
     }
 
     /// Depth and confidence of every frame, in order.
-    public static func run(images: [RGBImage], weightsURL: URL) throws -> [LingBotDepthOutput] {
+    /// `progress` gets the frames done and the total after each window.
+    public static func run(images: [RGBImage], weightsURL: URL,
+                           progress: ((Int, Int) -> Void)? = nil) throws -> [LingBotDepthOutput] {
         guard let first = images.first else {
             throw RunError.noFrames
         }
@@ -79,39 +81,54 @@ public enum LingBotDepthRunner {
         }
         let modelWidth: Int = frames[0].width
         let modelHeight: Int = frames[0].height
-        var values: [Float] = []
-        values.reserveCapacity(frames.count * modelWidth * modelHeight * 3)
-        for frame in frames {
-            values.append(contentsOf: frame.rgb)
-        }
-        let input: MLXArray = MLXArray(values, [1, frames.count, modelHeight, modelWidth, 3])
-
-        let depthValues: [Float]
-        let confidenceValues: [Float]
-        do {
-            let predictions: GCTStreamPredictions = try LingBotModelCache.shared.withModel(weightsURL: weightsURL) { model in
-                try model.inferenceStreaming(images: input, numScaleFrames: min(4, frames.count), keyframeInterval: 1)
-            }
-            eval(predictions.depth, predictions.depthConf)
-            depthValues = predictions.depth.asArray(Float.self)
-            confidenceValues = predictions.depthConf.asArray(Float.self)
-        } catch {
-            throw RunError.failed(error.localizedDescription)
-        }
-
         let planeCount: Int = modelWidth * modelHeight
-        guard depthValues.count == frames.count * planeCount, confidenceValues.count == frames.count * planeCount else {
-            throw RunError.failed("the model returned depth of an unexpected size")
+
+        // Long sequences run in overlapping windows like the pose run: one sequence of every frame would hold the cache
+        // of all of them at once (about 260 MB per frame). A frame shared by two windows keeps its first depth; every map
+        // is aligned to the sparse points of its own view later, so the scale of each window does not matter.
+        var depthByFrame: [[Float]?] = [[Float]?](repeating: nil, count: frames.count)
+        var confidenceByFrame: [[Float]?] = [[Float]?](repeating: nil, count: frames.count)
+        let ranges: [Range<Int>] = LingBotWindowing.windows(
+            count: frames.count, size: LingBotPoseProvider.windowFrames, overlap: LingBotPoseProvider.overlapFrames)
+        for range in ranges {
+            try Task.checkCancellation()
+            var values: [Float] = []
+            values.reserveCapacity(range.count * planeCount * 3)
+            for index in range {
+                values.append(contentsOf: frames[index].rgb)
+            }
+            let input: MLXArray = MLXArray(values, [1, range.count, modelHeight, modelWidth, 3])
+            let depthValues: [Float]
+            let confidenceValues: [Float]
+            do {
+                let predictions: GCTStreamPredictions = try LingBotModelCache.shared.withModel(weightsURL: weightsURL) { model in
+                    try model.inferenceStreaming(images: input, numScaleFrames: min(4, range.count), keyframeInterval: 1)
+                }
+                eval(predictions.depth, predictions.depthConf)
+                depthValues = predictions.depth.asArray(Float.self)
+                confidenceValues = predictions.depthConf.asArray(Float.self)
+            } catch {
+                throw RunError.failed(error.localizedDescription)
+            }
+            guard depthValues.count == range.count * planeCount, confidenceValues.count == range.count * planeCount else {
+                throw RunError.failed("the model returned depth of an unexpected size")
+            }
+            for (offset, index) in range.enumerated() where depthByFrame[index] == nil {
+                let start: Int = offset * planeCount
+                depthByFrame[index] = Array(depthValues[start ..< start + planeCount])
+                confidenceByFrame[index] = Array(confidenceValues[start ..< start + planeCount])
+            }
+            progress?(range.upperBound, frames.count)
         }
+
         var outputs: [LingBotDepthOutput] = []
         outputs.reserveCapacity(frames.count)
         for (index, frame) in frames.enumerated() {
-            let start: Int = index * planeCount
             outputs.append(LingBotDepthOutput(
                 width: modelWidth,
                 height: modelHeight,
-                depth: Array(depthValues[start ..< start + planeCount]),
-                confidence: Array(confidenceValues[start ..< start + planeCount]),
+                depth: depthByFrame[index] ?? [],
+                confidence: confidenceByFrame[index] ?? [],
                 originalWidth: frame.originalWidth,
                 originalHeight: frame.originalHeight,
                 resizedHeight: frame.resizedHeight,

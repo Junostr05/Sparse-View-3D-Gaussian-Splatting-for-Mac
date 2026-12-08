@@ -586,8 +586,12 @@ final class ProjectModel {
             pointCloudTask = nil
         }
         do {
+            // The cloud from LingBot points needs no model depth, so the preview skips that step.
+            let fromLingBotPoints: Bool = contents.manifest.training.denseInit.source == .lingBot
+                && contents.manifest.poseMethod == .lingBot
             let depth: DepthPreparedRun = try await prepareDepth(contents: contents, document: document,
-                                                                 useRefinedPoses: false, progress: report)
+                                                                 useRefinedPoses: false, progress: report,
+                                                                 skipDepthModel: fromLingBotPoints)
             try Task.checkCancellation()
             report("Building the point cloud\u{2026}")
             let cloud: GaussianCloud = await DepthPipeline.previewCloud(depth)
@@ -608,11 +612,13 @@ final class ProjectModel {
     private func prepareDepth(contents: ProjectContents,
                               document: Binding<ProjectDocument>,
                               useRefinedPoses: Bool,
-                              progress: (@Sendable (String) -> Void)? = nil) async throws -> DepthPreparedRun {
+                              progress: (@Sendable (String) -> Void)? = nil,
+                              skipDepthModel: Bool = false) async throws -> DepthPreparedRun {
         let depth: DepthPreparedRun = try await DepthPipeline.prepare(contents: contents,
                                                                       store: PipelineModel.makeModelStore(),
                                                                       useRefinedPoses: useRefinedPoses,
-                                                                      progress: progress)
+                                                                      progress: progress,
+                                                                      skipDepthModel: skipDepthModel)
         depthStatuses = depth.statuses
         depthEstimatorNote = depth.estimatorNote
         warningMessage = depth.warnings.isEmpty ? nil : depth.warnings.joined(separator: " ")
