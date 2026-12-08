@@ -362,6 +362,32 @@ final class ProjectModel {
         }
     }
 
+    /// Shows the cameras and the sparse points the pose step produced, as points, as soon as the project has poses and
+    /// nothing else to show. Nothing is trained or computed: the points come from the project (points3D.bin).
+    func showPosesPreview(_ contents: ProjectContents, document: Binding<ProjectDocument>) {
+        guard viewer == nil, !isTraining, !isBuildingCloud,
+              let data = contents.files[ProjectLayout.colmapDirectory + "/points3D.bin"],
+              let points = try? COLMAPReader.readPoints3D(data), !points.isEmpty else {
+            return
+        }
+        var positions: [SIMD3<Float>] = []
+        var colors: [SIMD3<Float>] = []
+        positions.reserveCapacity(points.count)
+        colors.reserveCapacity(points.count)
+        for point in points {
+            positions.append(SIMD3<Float>(Float(point.position.x), Float(point.position.y), Float(point.position.z)))
+            colors.append(SIMD3<Float>(Float(point.color.x) / 255, Float(point.color.y) / 255, Float(point.color.z) / 255))
+        }
+        let configuration: TrainingConfiguration = contents.manifest.training
+        let cloud: GaussianCloud = GaussianInitializer.fromPoints(
+            PointCloud(positions: positions, colors: colors),
+            shDegree: configuration.shDegree, initialOpacity: configuration.initialOpacity,
+            maxCount: 500_000, seed: configuration.seed)
+        let shown: ViewerModel = makeViewer(cloud: cloud, contents: contents, document: document, baseIsCheckpoint: false)
+        shown.displayMode = .points
+        viewer = shown
+    }
+
     /// Creates the viewport model for `cloud`. Its deletions are written into `document` through
     /// `ProjectBundle.withDeletions`, but only while the base cloud is the stored checkpoint.
     private func makeViewer(cloud: GaussianCloud,
