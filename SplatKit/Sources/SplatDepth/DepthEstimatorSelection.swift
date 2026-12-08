@@ -13,6 +13,8 @@ extension DepthEstimatorKind {
             return ModelCatalog.moge2SmallInt8
         case .depthAnything3:
             return ModelDescriptor.depthAnything3Base
+        case .lingBot:
+            return LingBotDepthEstimator.checkpointDescriptor
         }
     }
 
@@ -51,6 +53,8 @@ public enum DepthEstimatorFactory {
             return estimator
         case .depthAnything3:
             return DepthAnything3DepthEstimator.installed(in: store, views: views)
+        case .lingBot:
+            return LingBotDepthEstimator.installed(in: store, views: views)
         }
     }
 }

@@ -66,11 +66,12 @@ targets += [
     // depth estimator, which loads its model through SplatIO's ModelStore. Nonisolated default isolation.
     .target(
         name: "SplatDepth",
-        dependencies: ["SplatCore", "SplatIO", "SplatWorkProtocol"]
+        // SplatLingBot: the LingBot-Map depth estimator (v1.7). macOS only, like SplatDepth itself.
+        dependencies: ["SplatCore", "SplatIO", "SplatWorkProtocol", "SplatLingBot"]
     ),
     .testTarget(
         name: "SplatDepthTests",
-        dependencies: ["SplatDepth", "SplatCore", "SplatIO"]
+        dependencies: ["SplatDepth", "SplatCore", "SplatIO", "SplatLingBot"]
     ),
 ]
 #endif

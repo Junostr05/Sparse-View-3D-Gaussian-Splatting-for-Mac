@@ -55,6 +55,11 @@ public enum LingBotPreprocessing {
         guard let upright = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else {
             throw DecodeError.undecodable("the image could not be decoded")
         }
+        return try preprocess(upright: upright)
+    }
+
+    /// Preprocesses an image whose orientation is already applied (for example a decoded training view).
+    public static func preprocess(upright: CGImage) throws -> Frame {
         let originalWidth: Int = upright.width
         let originalHeight: Int = upright.height
 

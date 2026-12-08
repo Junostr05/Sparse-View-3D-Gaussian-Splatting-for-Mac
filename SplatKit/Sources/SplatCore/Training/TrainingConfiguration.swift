@@ -85,6 +85,10 @@ public enum DepthEstimatorKind: String, Codable, Sendable, CaseIterable {
     /// all training views in one pass, consistent across views up to one shared scale, plus a per-pixel
     /// confidence. Needs the Depth Anything 3 package (bundled or imported); chosen explicitly it is never silently replaced.
     case depthAnything3
+    /// LingBot-Map (MLX, Apache-2.0 per its repository). Depth for all training views from one streaming pass, consistent
+    /// across the views up to one shared scale, plus a per-pixel confidence. Needs the converted LingBot-Map weights
+    /// (imported or downloaded in the app); it is never replaced silently.
+    case lingBot
 
     /// The estimator that runs for this choice. `automatic` becomes Depth Anything 3 when its package is available,
     /// else Depth Anything V2 Small. Every other kind returns itself.

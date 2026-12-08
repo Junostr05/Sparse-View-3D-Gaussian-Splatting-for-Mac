@@ -419,6 +419,9 @@ final class PipelineModel {
         if kind == .automatic {
             return isDepthReady(resolvedEstimator(kind))
         }
+        if kind == .lingBot {
+            return lingBotWeightsURL != nil
+        }
         if kind.needsImportedPackage {
             return da3Package != nil
         }
