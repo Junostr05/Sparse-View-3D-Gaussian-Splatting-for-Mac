@@ -22,14 +22,22 @@ struct ProjectWindow: View {
     var body: some View {
         let contents: ProjectContents = document.wrappedValue.contents
         NavigationSplitView {
-            List(contents.manifest.imageFiles, id: \.self) { name in
-                Label(name, systemImage: "photo")
-            }
-            .navigationSplitViewColumnWidth(min: 180, ideal: 220)
+            ProjectImageSidebar(contents: contents, viewer: model.viewer)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 250)
         } detail: {
             detail(for: contents)
+                .overlay(alignment: .top) {
+                    if let activity = ProjectActivity.current(model: model, pipeline: pipeline) {
+                        ActivityCapsule(activity: activity)
+                            .padding(.top, 12)
+                    }
+                }
+                .animation(.default, value: ProjectActivity.current(model: model, pipeline: pipeline)?.title)
         }
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                ProjectStatusView(contents: contents, model: model, pipeline: pipeline)
+            }
             if let viewer = model.viewer {
                 ToolbarItem {
                     EditModeToggle(model: viewer)
