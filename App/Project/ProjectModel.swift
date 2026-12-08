@@ -235,6 +235,9 @@ final class ProjectModel {
     private(set) var isBuildingCloud: Bool = false
     /// Number of points of the last generated point cloud, shown in the Point Cloud section.
     private(set) var pointCloudSummary: String?
+    /// What the point cloud generation is doing right now ("Depth: view 12 of 188"), with the elapsed time.
+    private(set) var pointCloudStatus: String?
+    @ObservationIgnored private var pointCloudTask: Task<Void, Never>?
 
     /// An autosave of an interrupted run that is newer than the latest checkpoint. Offered by the recovery banner.
     private(set) var pendingRecovery: AutosaveManifest?
@@ -555,22 +558,47 @@ final class ProjectModel {
         }
         errorMessage = nil
         pointCloudSummary = nil
+        pointCloudStatus = "Starting\u{2026}"
         isBuildingCloud = true
-        Task {
+        pointCloudTask = Task {
             await self.runDenseCloudPreview(contents: contents, document: document)
         }
     }
 
+    /// Stops the point cloud generation. Nothing is shown and nothing changes in the project.
+    func cancelPointCloud() {
+        pointCloudTask?.cancel()
+    }
+
     private func runDenseCloudPreview(contents: ProjectContents, document: Binding<ProjectDocument>) async {
+        let start: Date = Date()
+        let report: @Sendable (String) -> Void = { text in
+            Task { @MainActor in
+                guard self.isBuildingCloud else {
+                    return
+                }
+                let seconds: Int = Int(Date().timeIntervalSince(start))
+                self.pointCloudStatus = "\(text) (\(seconds / 60):\(String(format: "%02d", seconds % 60)))"
+            }
+        }
+        defer {
+            pointCloudStatus = nil
+            pointCloudTask = nil
+        }
         do {
             let depth: DepthPreparedRun = try await prepareDepth(contents: contents, document: document,
-                                                                 useRefinedPoses: false)
+                                                                 useRefinedPoses: false, progress: report)
+            try Task.checkCancellation()
+            report("Building the point cloud\u{2026}")
             let cloud: GaussianCloud = await DepthPipeline.previewCloud(depth)
+            try Task.checkCancellation()
             let shown: ViewerModel = makeViewer(cloud: cloud, contents: contents, document: document,
                                                 baseIsCheckpoint: false)
             shown.displayMode = .points
             viewer = shown
-            pointCloudSummary = "\(cloud.count.formatted()) points"
+            pointCloudSummary = "\(cloud.count.formatted()) points in \(Int(Date().timeIntervalSince(start))) s"
+        } catch is CancellationError {
+            // Cancelled by the user: no message.
         } catch {
             errorMessage = Self.describe(error)
         }
@@ -579,10 +607,12 @@ final class ProjectModel {
 
     private func prepareDepth(contents: ProjectContents,
                               document: Binding<ProjectDocument>,
-                              useRefinedPoses: Bool) async throws -> DepthPreparedRun {
+                              useRefinedPoses: Bool,
+                              progress: (@Sendable (String) -> Void)? = nil) async throws -> DepthPreparedRun {
         let depth: DepthPreparedRun = try await DepthPipeline.prepare(contents: contents,
                                                                       store: PipelineModel.makeModelStore(),
-                                                                      useRefinedPoses: useRefinedPoses)
+                                                                      useRefinedPoses: useRefinedPoses,
+                                                                      progress: progress)
         depthStatuses = depth.statuses
         depthEstimatorNote = depth.estimatorNote
         warningMessage = depth.warnings.isEmpty ? nil : depth.warnings.joined(separator: " ")

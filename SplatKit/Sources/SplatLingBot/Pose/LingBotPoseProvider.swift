@@ -36,12 +36,21 @@ public struct LingBotPoseProvider: PoseProvider {
         }
         let ranges: [Range<Int>] = LingBotWindowing.windows(
             count: frames.count, size: Self.windowFrames, overlap: Self.overlapFrames)
+        // Overlapping frames run once per window, so the work is the sum of the window sizes.
+        let workTotal: Int = ranges.reduce(0) { $0 + $1.count }
+        let start: Date = Date()
+        let report: @Sendable (String) -> Void = progress ?? { _ in }
+        var workBefore: Int = 0
         var merged: PoseEstimationResult?
         for (index, range) in ranges.enumerated() {
-            if ranges.count > 1 {
-                (progress ?? { _ in })("LingBot-Map: window \(index + 1) of \(ranges.count)")
+            let offset: Int = workBefore
+            let windowNumber: Int = index + 1
+            let windowCount: Int = ranges.count
+            let part: PoseEstimationResult = try await estimateWindow(Array(frames[range])) { done in
+                report(Self.statusLine(done: offset + done, total: workTotal, window: windowNumber,
+                                       windows: windowCount, elapsed: Date().timeIntervalSince(start)))
             }
-            let part: PoseEstimationResult = try await estimateWindow(Array(frames[range]))
+            workBefore += range.count
             if let base = merged {
                 guard let joined = LingBotWindowing.merge(base, part) else {
                     throw .failed(reason: "the LingBot-Map windows could not be aligned: too few shared frames")
@@ -57,9 +66,28 @@ public struct LingBotPoseProvider: PoseProvider {
         return result
     }
 
-    /// One streaming run over `frames`, in the coordinate frame of that run.
+    /// Status line for the whole run: frames processed over all windows, the window, and the remaining time estimated
+    /// from the pace so far (left out until a few frames are done).
+    static func statusLine(done: Int, total: Int, window: Int, windows: Int, elapsed: TimeInterval) -> String {
+        var line: String = "LingBot-Map: \(done) of \(total) frames"
+        if windows > 1 {
+            line += ", window \(window) of \(windows)"
+        }
+        if done >= 4, done < total, elapsed > 0 {
+            let remaining: Double = elapsed / Double(done) * Double(total - done)
+            if remaining < 60 {
+                line += ", under a minute left"
+            } else {
+                line += ", about \(Int((remaining / 60).rounded(.up))) min left"
+            }
+        }
+        return line
+    }
+
+    /// One streaming run over `frames`, in the coordinate frame of that run. `onFrame` gets the frames done in it.
     @concurrent
-    func estimateWindow(_ frames: [CapturedFrame]) async throws(PoseEstimationFailure) -> PoseEstimationResult {
+    func estimateWindow(_ frames: [CapturedFrame],
+                        onFrame: @escaping @Sendable (Int) -> Void = { _ in }) async throws(PoseEstimationFailure) -> PoseEstimationResult {
         guard frames.count >= PoseEstimationPolicy.minimumFrames else {
             throw .tooFewFrames(have: frames.count, need: PoseEstimationPolicy.minimumFrames)
         }
@@ -103,8 +131,8 @@ public struct LingBotPoseProvider: PoseProvider {
             let predictions: GCTStreamPredictions = try LingBotModelCache.shared.withModel(weightsURL: weightsURL) { model in
                 try model.inferenceStreaming(
                     images: inputImages, numScaleFrames: min(4, frameTotal), keyframeInterval: 1
-                ) { done, total in
-                    report("LingBot-Map: frame \(done) of \(total)")
+                ) { done, _ in
+                    onFrame(done)
                 }
             }
             poseEncoding = predictions.poseEnc
