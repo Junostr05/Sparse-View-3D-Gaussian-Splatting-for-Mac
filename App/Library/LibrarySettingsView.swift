@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Settings (Cmd-,): the library folder, with Change and Reveal in Finder.
+/// Settings › General: the library folder, with Change and Reveal in Finder. A section; SettingsView supplies the form.
 struct LibrarySettingsView: View {
     let folder: LibraryFolder
 
     var body: some View {
-        Form {
+        Section("Library") {
             LabeledContent("Library Folder") {
                 Text(folder.displayPath ?? "Not chosen")
                     .textSelection(.enabled)
@@ -29,7 +29,5 @@ struct LibrarySettingsView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
-        .formStyle(.grouped)
-        .frame(width: 560)
     }
 }
