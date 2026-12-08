@@ -76,7 +76,8 @@ public enum DepthPreparation {
     /// unchanged and every view is reported as `.none`. Each view gets its own seed derived from
     /// `seed` and its index, so the result does not depend on the order of work.
     public static func prepare(_ dataset: TrainingDataset, provider: (any DepthProvider)?, trustMetric: Bool,
-                               settings: DepthPriorSettings, seed: UInt64) -> (dataset: TrainingDataset, report: DepthPreparationReport) {
+                               settings: DepthPriorSettings, seed: UInt64,
+                               progress: ((Int, Int) -> Void)? = nil) -> (dataset: TrainingDataset, report: DepthPreparationReport) {
         guard let provider else {
             let statuses: [ViewDepthStatus] = [ViewDepthStatus](repeating: .none, count: dataset.views.count)
             return (dataset, DepthPreparationReport(views: statuses))
@@ -87,6 +88,13 @@ public enum DepthPreparation {
         var statuses: [ViewDepthStatus] = []
         statuses.reserveCapacity(dataset.views.count)
         for index in 0..<dataset.views.count {
+            // A cancelled run stops here; the caller checks cancellation and discards the partial result.
+            if Task.isCancelled {
+                break
+            }
+            defer {
+                progress?(index + 1, dataset.views.count)
+            }
             let outcome: ViewOutcome = prepareView(dataset.views[index],
                                                    provider: provider,
                                                    points: points,

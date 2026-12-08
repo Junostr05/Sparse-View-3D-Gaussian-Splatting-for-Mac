@@ -45,12 +45,27 @@ struct TrainingSection: View {
             .disabled(model.isBuildingCloud)
             .help("Which method builds the point cloud. LingBot-Map needs LingBot-Map poses.")
             LabeledContent("Depth", value: model.depthEstimatorNote ?? "Chosen in the Depth Model section")
-            Button(model.isBuildingCloud ? "Generating\u{2026}" : "Generate Point Cloud") {
-                model.showDenseCloud(document: document)
+            if model.isBuildingCloud {
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text(model.pointCloudStatus ?? "Generating\u{2026}")
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+                Button("Cancel", role: .cancel) {
+                    model.cancelPointCloud()
+                }
+                .buttonStyle(.bordered)
+                .help("Stop generating. Nothing changes in the project.")
+            } else {
+                Button("Generate Point Cloud") {
+                    model.showDenseCloud(document: document)
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(model.isTraining || document.wrappedValue.contents.manifest.imageFiles.isEmpty)
+                .help("Builds the point cloud with the chosen method and shows it as points. Nothing is trained.")
             }
-            .buttonStyle(.glassProminent)
-            .disabled(model.isBuildingCloud || model.isTraining || document.wrappedValue.contents.manifest.imageFiles.isEmpty)
-            .help("Builds the point cloud with the chosen method and shows it as points. Nothing is trained.")
             if let summary = model.pointCloudSummary {
                 LabeledContent("Points", value: summary)
             }
