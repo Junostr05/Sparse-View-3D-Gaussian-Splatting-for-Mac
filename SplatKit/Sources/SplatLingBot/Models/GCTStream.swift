@@ -131,7 +131,8 @@ open class GCTStream: GCTBase {
     public func inferenceStreaming(
         images inputImages: MLXArray,
         numScaleFrames: Int? = nil,
-        keyframeInterval: Int = 1
+        keyframeInterval: Int = 1,
+        progress: ((Int, Int) -> Void)? = nil
     ) throws -> GCTStreamPredictions {
         let images: MLXArray = inputImages.ndim == 4 ? inputImages.expandedDimensions(axis: 0) : inputImages
         let frameCount: Int = images.dim(1)
@@ -143,6 +144,7 @@ open class GCTStream: GCTBase {
         let scaleOutput: GCTPredictions = try callAsFunction(
             scaleImages, numFrameForScale: scaleFrames, numFramePerBlock: scaleFrames)
         evaluateStep(scaleOutput)
+        progress?(scaleFrames, frameCount)
 
         var poseList: [MLXArray] = [scaleOutput.poseEnc]
         var depthList: [MLXArray] = [scaleOutput.depth]
@@ -166,6 +168,7 @@ open class GCTStream: GCTBase {
                 poseList.append(frameOutput.poseEnc)
                 depthList.append(frameOutput.depth)
                 depthConfList.append(frameOutput.depthConf)
+                progress?(i + 1, frameCount)
             }
         }
 

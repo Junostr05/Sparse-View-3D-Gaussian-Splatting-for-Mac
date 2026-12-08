@@ -97,7 +97,8 @@ nonisolated enum PipelineWork {
                               inputKind: InputKind,
                               preference: PoseMethodPreference,
                               da3Package: AvailablePackage?,
-                              lingBotWeights: URL?) async -> PoseRun {
+                              lingBotWeights: URL?,
+                              progress: @escaping @Sendable (String) -> Void = { _ in }) async -> PoseRun {
         let apple: ApplePhotogrammetryPoseProvider = ApplePhotogrammetryPoseProvider()
         let depthAnything: DepthAnything3PoseProvider? = da3Package.map {
             DepthAnything3PoseProvider(packageURL: $0.url, isBundled: $0.isBundled)
@@ -123,7 +124,7 @@ nonisolated enum PipelineWork {
             guard let lingBotWeights else {
                 return .failed("The LingBot-Map weights are not imported. Import the converted file in the Poses section.")
             }
-            providers.append(LingBotPoseProvider(weightsURL: lingBotWeights))
+            providers.append(LingBotPoseProvider(weightsURL: lingBotWeights, progress: progress))
         }
 
         let chain = PoseProviderChain(providers: providers)
@@ -620,6 +621,14 @@ final class PipelineModel {
         let preference: PoseMethodPreference = poseMethodPreference
         let depthAnything3Package: AvailablePackage? = da3Package
         let lingBotWeights: URL? = lingBotWeightsURL
+        // Status lines of the pose run (frame counts) replace the generic message while it runs.
+        let report: @Sendable (String) -> Void = { text in
+            Task { @MainActor in
+                if self.isEstimating {
+                    self.estimationStatus = text
+                }
+            }
+        }
         let gen: Int = beginGeneration()
         estimationFailed = false
         errorMessage = nil
@@ -660,7 +669,8 @@ final class PipelineModel {
                                                                     inputKind: inputKind,
                                                                     preference: preference,
                                                                     da3Package: depthAnything3Package,
-                                                                    lingBotWeights: lingBotWeights)
+                                                                    lingBotWeights: lingBotWeights,
+                                                                    progress: report)
                 guard gen == self.generation else { return }
                 self.finishEstimate(run, depth: depthByFrame, document: document, project: project)
             } catch {
