@@ -198,9 +198,13 @@ public nonisolated enum DepthPipeline {
             reservedBytes: reserved,
             configuredMax: configuration.maxGaussians
         )
-        // Poses from LingBot-Map come with points back-projected from its own depth and poses. Those are the dense cloud,
-        // whatever depth model supplies the depth priors for the loss.
-        let usesLingBotPoints: Bool = contents.manifest.poseMethod == .lingBot
+        // The point cloud source is the user's choice. LingBot's points exist only for LingBot poses; without them the
+        // depth model builds the cloud, and the run says so.
+        let wantsLingBotPoints: Bool = configuration.denseInit.source == .lingBot
+        let usesLingBotPoints: Bool = wantsLingBotPoints && contents.manifest.poseMethod == .lingBot
+        if wantsLingBotPoints && !usesLingBotPoints {
+            warnings.append("The point cloud from LingBot-Map needs LingBot-Map poses; the depth model builds the cloud instead.")
+        }
         let initializer: @Sendable (TrainingDataset) -> GaussianCloud = { runDataset in
             if usesLingBotPoints {
                 return GaussianInitializer.initialize(runDataset, configuration: configuration, maxCount: cap)
