@@ -22,8 +22,44 @@ public struct LingBotPoseProvider: PoseProvider {
         self.progress = progress
     }
 
+    /// Frames per window and frames shared by consecutive windows. A window is one streaming run (about 260 MB of cache
+    /// per frame), so a long video is cut into windows of this size and aligned through the shared frames.
+    public static let windowFrames: Int = 32
+    public static let overlapFrames: Int = 8
+
+    /// Poses of `frames`. Short sequences run as one window; longer ones run as overlapping windows, each aligned to
+    /// the windows before it (LingBotWindowing).
     @concurrent
     public func estimatePoses(for frames: [CapturedFrame]) async throws(PoseEstimationFailure) -> PoseEstimationResult {
+        guard frames.count >= PoseEstimationPolicy.minimumFrames else {
+            throw .tooFewFrames(have: frames.count, need: PoseEstimationPolicy.minimumFrames)
+        }
+        let ranges: [Range<Int>] = LingBotWindowing.windows(
+            count: frames.count, size: Self.windowFrames, overlap: Self.overlapFrames)
+        var merged: PoseEstimationResult?
+        for (index, range) in ranges.enumerated() {
+            if ranges.count > 1 {
+                (progress ?? { _ in })("LingBot-Map: window \(index + 1) of \(ranges.count)")
+            }
+            let part: PoseEstimationResult = try await estimateWindow(Array(frames[range]))
+            if let base = merged {
+                guard let joined = LingBotWindowing.merge(base, part) else {
+                    throw .failed(reason: "the LingBot-Map windows could not be aligned: too few shared frames")
+                }
+                merged = joined
+            } else {
+                merged = part
+            }
+        }
+        guard let result = merged else {
+            throw .tooFewFrames(have: 0, need: PoseEstimationPolicy.minimumFrames)
+        }
+        return result
+    }
+
+    /// One streaming run over `frames`, in the coordinate frame of that run.
+    @concurrent
+    func estimateWindow(_ frames: [CapturedFrame]) async throws(PoseEstimationFailure) -> PoseEstimationResult {
         guard frames.count >= PoseEstimationPolicy.minimumFrames else {
             throw .tooFewFrames(have: frames.count, need: PoseEstimationPolicy.minimumFrames)
         }
