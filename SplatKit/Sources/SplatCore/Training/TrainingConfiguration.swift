@@ -237,6 +237,15 @@ public struct ArtifactRegularizerSettings: Codable, Sendable, Equatable {
     }
 }
 
+/// Which method builds the starting point cloud of a training run (and of the point cloud preview).
+public enum PointCloudSource: String, Codable, Sendable, CaseIterable {
+    /// Depth of the chosen depth model, back-projected per view and aligned to the sparse points (the dense
+    /// initialization of Phase 4). The default.
+    case depthModel
+    /// Points LingBot-Map back-projects from its own depth and poses. Needs LingBot-Map poses.
+    case lingBot
+}
+
 /// Dense depth-based point initialization (Phase 4 P8).
 public struct DenseInitSettings: Codable, Sendable, Equatable {
     public var isEnabled = true
@@ -244,6 +253,8 @@ public struct DenseInitSettings: Codable, Sendable, Equatable {
     public var edgeRatio: Float = 1.05
     public var consistencyTolerance: Float = 0.05
     public var includeSfMPoints = true
+    /// Which method builds the starting cloud. Projects saved before this key use `depthModel`.
+    public var source: PointCloudSource = .depthModel
 
     public init() {}
 
@@ -258,6 +269,7 @@ public struct DenseInitSettings: Codable, Sendable, Equatable {
             ?? defaults.consistencyTolerance
         includeSfMPoints = try container.decodeIfPresent(Bool.self, forKey: .includeSfMPoints)
             ?? defaults.includeSfMPoints
+        source = try container.decodeIfPresent(PointCloudSource.self, forKey: .source) ?? defaults.source
     }
 }
 

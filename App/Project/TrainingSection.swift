@@ -200,13 +200,28 @@ struct TrainingSection: View {
             .help("Reconstruct the scene from the imported photos with the current preset.")
         }
         if !model.isTraining {
-            Button("Show Dense Cloud") {
+            Picker("Point cloud from", selection: pointCloudSourceBinding) {
+                Text("Depth model").tag(PointCloudSource.depthModel)
+                Text("LingBot-Map").tag(PointCloudSource.lingBot)
+                    .disabled(document.wrappedValue.contents.manifest.poseMethod != .lingBot)
+            }
+            .help("Which method builds the starting point cloud. LingBot-Map needs LingBot-Map poses.")
+            Button("Generate Point Cloud") {
                 model.showDenseCloud(document: document)
             }
             .buttonStyle(.bordered)
             .disabled(model.isBuildingCloud || document.wrappedValue.contents.manifest.imageFiles.isEmpty)
-            .help("Builds the dense point cloud from the depth of every view and shows it as points. Nothing is trained.")
+            .help("Builds the starting point cloud with the chosen method and shows it as points. Nothing is trained.")
         }
+    }
+
+    private var pointCloudSourceBinding: Binding<PointCloudSource> {
+        Binding(
+            get: { document.wrappedValue.contents.manifest.training.denseInit.source },
+            set: { source in
+                document.wrappedValue.contents.manifest.training.denseInit.source = source
+            }
+        )
     }
 
     /// Round length, endless mode and Gaussian growth for "Continue Training".
