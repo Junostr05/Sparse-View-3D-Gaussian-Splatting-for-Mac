@@ -1,4 +1,5 @@
 import Foundation
+import MLX
 import SplatCore
 import SplatIO
 import Testing
@@ -32,7 +33,8 @@ import Testing
 
         let start: Date = Date()
         let provider = LingBotPoseProvider(weightsURL: URL(fileURLWithPath: weights)) { status in
-            Self.log("\(String(format: "%.1f", Date().timeIntervalSince(start))) s: \(status)")
+            let megabytes: (Int) -> String = { bytes in String(format: "%.0f MB", Double(bytes) / 1_048_576) }
+            Self.log("\(String(format: "%.1f", Date().timeIntervalSince(start))) s: \(status) | active \(megabytes(Memory.activeMemory)), cache \(megabytes(Memory.cacheMemory)), peak \(megabytes(Memory.peakMemory))")
         }
         do {
             let result: PoseEstimationResult = try await provider.estimatePoses(for: frames)
