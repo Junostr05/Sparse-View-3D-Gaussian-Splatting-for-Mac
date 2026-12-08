@@ -19,7 +19,7 @@ struct ViewTab: View {
                 }
             } else {
                 Section {
-                    Text("Train a model to view it here. The display modes, overlays and camera views appear once a model exists.")
+                    Text("Estimate the poses in the Workflow tab. The cameras, display modes and overlays appear here once the scene can be shown.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -66,9 +66,6 @@ struct ViewTab: View {
     /// Expert viewport: every viewport control in one group that collapses. The order follows the basic one.
     private func expertViewportSection(_ viewer: ViewerModel) -> some View {
         Section(isExpanded: $isViewportExpanded) {
-            Text("Scene view, camera flights and overlays.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
             Picker("Up Axis", selection: upAxisBinding(viewer)) {
                 ForEach(UpAxis.allCases, id: \.self) { axis in
                     Text(axis.displayName).tag(axis)

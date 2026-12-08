@@ -306,14 +306,14 @@ struct PipelineInspector: View {
 
 }
 
-/// The four pipeline steps with a status each. Steps that a COLMAP or ARKit import does without are skipped.
+/// The four workflow steps with a status each, matching the numbered sections below. Steps that a COLMAP or ARKit import does without are skipped.
 struct PipelineStepList: View {
     let manifest: ProjectManifest
     let pipeline: PipelineModel
     let project: ProjectModel
 
     var body: some View {
-        Section("Steps") {
+        Section("Progress") {
             ForEach(entries) { entry in
                 StepRow(entry: entry)
             }
@@ -352,15 +352,14 @@ struct PipelineStepList: View {
             posesState = .pending
         }
 
-        let depthState: StepState
-        if pipeline.isDepthDownloading {
-            depthState = .running
-        } else if pipeline.anyDepthModelReady {
-            depthState = .done
-        } else if pipeline.depthErrorText != nil {
-            depthState = .failed
+        // Step 3 is the point cloud. Model readiness is in Settings › Models, not a workflow step.
+        let pointCloudState: StepState
+        if project.isBuildingCloud {
+            pointCloudState = .running
+        } else if project.pointCloudSummary != nil || !manifest.checkpoints.isEmpty {
+            pointCloudState = .done
         } else {
-            depthState = .pending
+            pointCloudState = .pending
         }
 
         let trainState: StepState
@@ -375,10 +374,10 @@ struct PipelineStepList: View {
         }
 
         return [
-            StepEntry(id: 0, title: "Frames", state: framesState),
-            StepEntry(id: 1, title: "Poses", state: posesState),
-            StepEntry(id: 2, title: "Depth", state: depthState),
-            StepEntry(id: 3, title: "Train", state: trainState)
+            StepEntry(id: 0, title: "1 · Capture", state: framesState),
+            StepEntry(id: 1, title: "2 · Poses", state: posesState),
+            StepEntry(id: 2, title: "3 · Point Cloud", state: pointCloudState),
+            StepEntry(id: 3, title: "4 · Gaussian Splat", state: trainState)
         ]
     }
 }
