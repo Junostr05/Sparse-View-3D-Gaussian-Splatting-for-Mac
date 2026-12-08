@@ -26,7 +26,7 @@ struct LibraryCard: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 if let date = item.modificationDate {
-                    Text(date, style: .relative)
+                    Text(date, format: .relative(presentation: .named))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -62,20 +62,22 @@ struct LibraryCard: View {
     }
 
     private var coverView: some View {
-        ZStack {
-            Rectangle()
-                .fill(.quaternary)
-            if let cover {
-                Image(nsImage: cover)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "cube.transparent")
-                    .font(.system(size: 40, weight: .regular))
-                    .foregroundStyle(.secondary)
+        // The frame is a fixed 4:3 rectangle and the cover only fills it as an overlay, so portrait covers (video
+        // frames) cannot stretch the card and every card in a row has the same height.
+        Rectangle()
+            .fill(.quaternary)
+            .aspectRatio(4.0 / 3.0, contentMode: .fit)
+            .overlay {
+                if let cover {
+                    Image(nsImage: cover)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Image(systemName: "cube.transparent")
+                        .font(.system(size: 40, weight: .regular))
+                        .foregroundStyle(.secondary)
+                }
             }
-        }
-        .aspectRatio(4.0 / 3.0, contentMode: .fit)
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius - 4, style: .continuous))
         .overlay(alignment: .topLeading) {

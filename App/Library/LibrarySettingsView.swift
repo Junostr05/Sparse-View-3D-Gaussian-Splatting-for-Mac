@@ -8,11 +8,11 @@ struct LibrarySettingsView: View {
     var body: some View {
         Section("Library") {
             LabeledContent("Library Folder") {
-                Text(folder.displayPath ?? "Not chosen")
-                    .textSelection(.enabled)
-                    .lineLimit(2)
+                // One line, home as ~ and the middle shortened; the full path is in the tooltip.
+                Text(folder.displayPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Not chosen")
+                    .lineLimit(1)
                     .truncationMode(.middle)
-                    .multilineTextAlignment(.trailing)
+                    .help(folder.displayPath ?? "")
             }
             HStack {
                 Button("Change\u{2026}") {
