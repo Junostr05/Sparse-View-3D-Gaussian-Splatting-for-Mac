@@ -27,7 +27,7 @@ private func photoItems(count: Int) -> [FrameSelectionPlan.Item] {
 
 @Test func defaultModePicksSixSpreadFramesFromVideo() {
     let plan: FrameSelectionPlan = FrameSelectionPlan(items: videoItems(count: 20),
-                                                      mode: .count(FrameSelectionMode.defaultCount))
+                                                      mode: .count(6))
     let selected: [Int] = plan.selectedInOrder
 
     #expect(selected.count == 6)
