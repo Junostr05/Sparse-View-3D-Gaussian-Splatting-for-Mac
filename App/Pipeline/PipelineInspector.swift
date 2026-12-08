@@ -3,6 +3,7 @@ import SwiftUI
 import SplatCore
 import SplatDepth
 import SplatIO
+import SplatLingBot
 import UniformTypeIdentifiers
 
 /// The kinds of capture the user can add. Each one opens its importer and runs its import.
@@ -619,19 +620,34 @@ struct LingBotModelSection: View {
             Text("LingBot-Map estimates camera poses from video. The app needs the converted MLX file lingbot-map-long-mlx-fp32.safetensors (about 4.6 GB, float32), not the original PyTorch checkpoint.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text("1. Get the original LingBot-Map v1 long checkpoint from its project. Its licence is not cleared for redistribution, so the app does not download it.")
+            Text("The button downloads the original checkpoint lingbot-map-long.pt (4.63 GB) from Hugging Face, checks its size and SHA-256, converts it here and deletes the download. It starts only when you press the button.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text("2. Convert it with Tools/lingbot/convert_weights.py in the repository. The README there lists the steps.")
+            Text("Licence: Apache-2.0 for the code and the checkpoint, as stated in the repository and on the model card. Hugging Face flags the file as suspicious (1 of 74 scanners reports it); its pickle contents are the standard PyTorch callables the converter reads.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            Text("3. Import the resulting .safetensors file here.")
+            Text("Or convert the checkpoint yourself with Tools/lingbot/convert_weights.py and import the .safetensors file below.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if !Self.hasRecommendedMemory {
                 Text("This Mac has less than 16 GB of memory. LingBot-Map may run out of memory. You can still start it.")
                     .font(.footnote)
                     .foregroundStyle(.orange)
+            }
+            if pipeline.lingBotWeightsURL == nil {
+                if pipeline.isImportingLingBot {
+                    Button("Cancel Download", role: .cancel) {
+                        pipeline.cancelLingBotInstall()
+                    }
+                    .buttonStyle(.bordered)
+                } else {
+                    Button("Download and Convert") {
+                        pipeline.installLingBot()
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(pipeline.isEstimating)
+                    .help("Downloads lingbot-map-long.pt (4.63 GB) from Hugging Face, checks it and converts it into the store. Runs only when pressed.")
+                }
             }
             Button("Import Converted File\u{2026}") {
                 chooseAndImport()
@@ -663,6 +679,16 @@ struct LingBotModelSection: View {
     }
 
     private var statusText: String {
+        if let phase = pipeline.lingBotInstallPhase {
+            switch phase {
+            case let .downloading(fraction):
+                return "Downloading \(Int(fraction * 100)) %"
+            case .verifying:
+                return "Checking\u{2026}"
+            case let .converting(fraction):
+                return "Converting \(Int(fraction * 100)) %"
+            }
+        }
         if pipeline.isImportingLingBot {
             return "Importing\u{2026}"
         }
