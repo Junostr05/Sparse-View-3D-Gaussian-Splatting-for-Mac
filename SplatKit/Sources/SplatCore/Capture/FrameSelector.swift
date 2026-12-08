@@ -131,12 +131,13 @@ public enum FrameSelector {
 
 /// How many of the candidate frames to use. User setting of the import pipeline.
 public enum FrameSelectionMode: Sendable, Equatable {
-    /// Pick `count` frames spread over the camera motion, preferring sharp ones (default 6).
+    /// Pick `count` frames spread over the camera motion, preferring sharp ones (default 60: Gaussian splatting needs
+    /// many views, and a video yields them easily).
     case count(Int)
     /// Use every candidate frame (honouring `minimumSpacing` if given).
     case all
 
-    public static let defaultCount: Int = 6
+    public static let defaultCount: Int = 60
 }
 
 extension FrameSelector {

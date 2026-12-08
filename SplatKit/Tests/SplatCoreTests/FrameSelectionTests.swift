@@ -228,5 +228,5 @@ func makeCandidates(times: [Double], sharpness: [Double]) -> [FrameCandidate] {
     let viaMode: [Int] = FrameSelector.select(candidates, mode: .count(4))
     let direct: [Int] = FrameSelector.select(candidates, count: 4)
     #expect(viaMode == direct)
-    #expect(FrameSelectionMode.defaultCount == 6)
+    #expect(FrameSelectionMode.defaultCount == 60)
 }
