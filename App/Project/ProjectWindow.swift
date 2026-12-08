@@ -18,6 +18,8 @@ struct ProjectWindow: View {
     @State private var isDropTargeted = false
     /// A drop that replaces the current capture, waiting for the user's confirmation.
     @State private var pendingDrop: DropAction?
+    /// The next-step hint over the viewport was closed for this window.
+    @State private var isNextStepDismissed = false
 
     var body: some View {
         let contents: ProjectContents = document.wrappedValue.contents
@@ -30,6 +32,12 @@ struct ProjectWindow: View {
                     if let activity = ProjectActivity.current(model: model, pipeline: pipeline) {
                         ActivityCapsule(activity: activity)
                             .padding(.top, 12)
+                    } else if model.viewer != nil, !isNextStepDismissed,
+                              NextStepCapsule.applies(contents: contents, model: model, pipeline: pipeline) {
+                        NextStepCapsule(contents: contents, model: model, actions: projectActions(for: contents)) {
+                            isNextStepDismissed = true
+                        }
+                        .padding(.top, 12)
                     }
                 }
                 .animation(.default, value: ProjectActivity.current(model: model, pipeline: pipeline)?.title)
@@ -63,6 +71,12 @@ struct ProjectWindow: View {
             model.packageURL = packageURL
             await model.checkForRecovery(contents: contents)
             await model.restoreCheckpoint(contents, document: document)
+            // No checkpoint: show the cameras and points of the pose step, if any.
+            model.showPosesPreview(document.wrappedValue.contents, document: document)
+        }
+        .onChange(of: contents.manifest.imageFiles) { _, _ in
+            // New poses were just adopted: show them at once.
+            model.showPosesPreview(document.wrappedValue.contents, document: document)
         }
         .safeAreaInset(edge: .top) {
             RecoveryBanner(model: model, document: document)

@@ -120,3 +120,70 @@ struct ActivityCapsule: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+/// The next workflow step over the viewport while nothing runs: after the poses, generate the point cloud (or go
+/// straight to training); after the point cloud, train the splat. Gone once a splat is trained, or when dismissed.
+struct NextStepCapsule: View {
+    let contents: ProjectContents
+    let model: ProjectModel
+    let actions: ProjectActions
+    let onDismiss: () -> Void
+
+    var body: some View {
+        let hasPointCloud: Bool = model.pointCloudSummary != nil
+        GlassEffectContainer {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(hasPointCloud ? "Point cloud ready" : "Poses ready")
+                        .font(.headline)
+                    Text(hasPointCloud ? "Train a Gaussian splat for a photoreal scene." : "Next: build the point cloud, or train right away.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+                if !hasPointCloud {
+                    Button("Generate Point Cloud", action: actions.generatePointCloud)
+                        .buttonStyle(.glassProminent)
+                        .disabled(!actions.canGeneratePointCloud)
+                }
+                Button("Train Splat", action: actions.train)
+                    .buttonStyle(hasPointCloud ? AnyPrimitiveButtonStyle(.glassProminent) : AnyPrimitiveButtonStyle(.glass))
+                    .disabled(!actions.canTrain)
+                Button {
+                    onDismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Hide the next step")
+                .help("Hide this hint. The steps stay in the Workflow tab and the Project menu.")
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .glassEffect(.regular, in: .capsule)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Shown when the project has poses and no trained splat, and nothing runs.
+    @MainActor
+    static func applies(contents: ProjectContents, model: ProjectModel, pipeline: PipelineModel) -> Bool {
+        !contents.manifest.imageFiles.isEmpty
+            && contents.manifest.checkpoints.isEmpty
+            && ProjectActivity.current(model: model, pipeline: pipeline) == nil
+            && model.viewer?.isFlying != true
+    }
+}
+
+/// Type-erased primitive button style, to pick glass or prominent glass at run time.
+struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
+    private let make: (Configuration) -> AnyView
+
+    init<Style: PrimitiveButtonStyle>(_ style: Style) {
+        make = { configuration in AnyView(Button(configuration).buttonStyle(style)) }
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        make(configuration)
+    }
+}
