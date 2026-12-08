@@ -43,6 +43,11 @@ struct LibraryView: View {
             .toolbar {
                 toolbarContent
             }
+            .focusedSceneValue(\.reloadLibrary, ReloadLibraryAction(perform: {
+                Task {
+                    await refreshFromFolder()
+                }
+            }))
             .sheet(isPresented: $isNewProjectPresented) {
                 if let url = folder.readyURL {
                     NewProjectSheet(folder: url,
@@ -277,12 +282,12 @@ struct LibraryView: View {
                     }
                     .disabled(selection.isEmpty)
                     Divider()
+                    // The ⌘R shortcut is on View › Reload Library; shortcuts inside a toolbar menu do not fire.
                     Button("Reload Library") {
                         Task {
                             await refreshFromFolder()
                         }
                     }
-                    .keyboardShortcut("r", modifiers: .command)
                 } label: {
                     Label("Actions", systemImage: "ellipsis.circle")
                 }

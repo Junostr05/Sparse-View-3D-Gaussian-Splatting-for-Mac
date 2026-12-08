@@ -74,6 +74,7 @@ struct PhotoTriageSection: View {
     let model: ProjectModel
     @State private var triage = PhotoTriageModel()
     @State private var showsAllPhotos: Bool = false
+    @State private var showsFlaggedPhotos: Bool = false
 
     var body: some View {
         let contents: ProjectContents = document.wrappedValue.contents
@@ -98,9 +99,18 @@ struct PhotoTriageSection: View {
                 .foregroundStyle(.secondary)
 
             // Only the photos worth a look are listed; the full list is one click away. The image sidebar lists all of them.
+            // A long flagged list folds away too, so it never pushes the next steps out of sight.
             let flagged: [String] = flaggedNames(names)
-            ForEach(flagged, id: \.self) { name in
-                photoRow(name: name, isUsed: !excluded.contains(name), usedCount: usedCount)
+            if flagged.count <= 3 {
+                ForEach(flagged, id: \.self) { name in
+                    photoRow(name: name, isUsed: !excluded.contains(name), usedCount: usedCount)
+                }
+            } else {
+                DisclosureGroup("\(flagged.count) flagged photos", isExpanded: $showsFlaggedPhotos) {
+                    ForEach(flagged, id: \.self) { name in
+                        photoRow(name: name, isUsed: !excluded.contains(name), usedCount: usedCount)
+                    }
+                }
             }
             DisclosureGroup("All \(names.count) photos", isExpanded: $showsAllPhotos) {
                 ForEach(names, id: \.self) { name in
@@ -108,12 +118,14 @@ struct PhotoTriageSection: View {
                 }
             }
 
-            Button("Auto-exclude Flagged") {
-                autoExclude(names: names)
+            if !flagged.isEmpty {
+                Button("Auto-exclude Flagged") {
+                    autoExclude(names: names)
+                }
+                .buttonStyle(.glass)
+                .disabled(model.isTraining || triage.isAnalyzing)
+                .help("Excludes every photo that is blurry, badly exposed or a duplicate. The photos stay in the project.")
             }
-            .buttonStyle(.glass)
-            .disabled(model.isTraining || triage.isAnalyzing || flaggedNames(names).isEmpty)
-            .help("Excludes every photo that is blurry, badly exposed or a duplicate. The photos stay in the project.")
 
             if hasCheckpoint && !excluded.isEmpty {
                 Text("Retrain to apply. The saved model was trained with the photos it used before.")
