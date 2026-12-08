@@ -244,62 +244,49 @@ struct LibraryView: View {
                     .help("Remove all projects from Recent")
                 }
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    open(selectedURLs())
-                } label: {
-                    Label("Open", systemImage: "doc")
-                }
-                .help("Open the selected projects")
-                .disabled(selection.isEmpty)
-                Button {
-                    if let item = selectedItems().first {
-                        renameTarget = item
-                    }
-                } label: {
-                    Label("Rename", systemImage: "pencil")
-                }
-                .help("Rename the selected project")
-                .disabled(selection.count != 1)
-                Button {
-                    duplicate(selectedURLs())
-                } label: {
-                    Label("Duplicate", systemImage: "plus.square.on.square")
-                }
-                .help("Copy the selected projects")
-                .disabled(selection.isEmpty)
-                Button {
-                    store.reveal(selectedURLs())
-                } label: {
-                    Label("Reveal in Finder", systemImage: "folder")
-                }
-                .help("Show the selected projects in the Finder")
-                .disabled(selection.isEmpty)
-                Button {
-                    addToQueue(selectedURLs())
-                } label: {
-                    Label("Add to Queue", systemImage: "text.badge.plus")
-                }
-                .help("Add the selected projects to the training queue")
-                .disabled(selection.isEmpty)
-                Button(role: .destructive) {
-                    trash(selectedURLs())
-                } label: {
-                    Label("Move to Trash", systemImage: "trash")
-                }
-                .help("Move the selected projects to the Trash")
-                .disabled(selection.isEmpty)
-            }
+            // One menu for the actions on the selection, instead of six mostly disabled buttons. The same actions are
+            // in each card's context menu; double-click opens a project. The library refreshes when the app activates.
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task {
-                        await refreshFromFolder()
+                Menu {
+                    Button("Open") {
+                        open(selectedURLs())
                     }
+                    .disabled(selection.isEmpty)
+                    Button("Rename\u{2026}") {
+                        if let item = selectedItems().first {
+                            renameTarget = item
+                        }
+                    }
+                    .disabled(selection.count != 1)
+                    Button("Duplicate") {
+                        duplicate(selectedURLs())
+                    }
+                    .keyboardShortcut("d", modifiers: .command)
+                    .disabled(selection.isEmpty)
+                    Button("Show in Finder") {
+                        store.reveal(selectedURLs())
+                    }
+                    .disabled(selection.isEmpty)
+                    Button("Add to Training Queue") {
+                        addToQueue(selectedURLs())
+                    }
+                    .disabled(selection.isEmpty)
+                    Divider()
+                    Button("Move to Trash", role: .destructive) {
+                        trash(selectedURLs())
+                    }
+                    .disabled(selection.isEmpty)
+                    Divider()
+                    Button("Reload Library") {
+                        Task {
+                            await refreshFromFolder()
+                        }
+                    }
+                    .keyboardShortcut("r", modifiers: .command)
                 } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                    Label("Actions", systemImage: "ellipsis.circle")
                 }
-                .help("Reload the projects of the library")
-                .keyboardShortcut("r", modifiers: .command)
+                .help(selection.isEmpty ? "Actions for the selected projects" : "Actions for \(selection.count) selected")
             }
             ToolbarItem(placement: .primaryAction) {
                 Toggle(isOn: $showsQueue) {

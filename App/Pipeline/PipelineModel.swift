@@ -118,7 +118,7 @@ nonisolated enum PipelineWork {
             providers.append(apple)
         case .depthAnything3:
             guard let depthAnything else {
-                return .failed("The Depth Anything 3 model is not installed. Import it in the Pose-Free Model section.")
+                return .failed("The Depth Anything 3 package is not installed. Import it in Settings › Models.")
             }
             providers.append(depthAnything)
         case .lingBot:
@@ -126,7 +126,7 @@ nonisolated enum PipelineWork {
                 return .failed("LingBot-Map works on videos only. Choose Apple Photogrammetry for photos.")
             }
             guard let lingBotWeights else {
-                return .failed("The LingBot-Map weights are not imported. Import the converted file in the Poses section.")
+                return .failed("The LingBot-Map weights are not installed. Get them in Settings › Models.")
             }
             providers.append(LingBotPoseProvider(weightsURL: lingBotWeights, progress: progress))
         }
@@ -397,7 +397,7 @@ final class PipelineModel {
             return "LingBot-Map works on videos only. Choose Apple Photogrammetry for photos."
         }
         if lingBotWeightsURL == nil {
-            return "Import the converted LingBot-Map weights in the LingBot-Map section."
+            return "Get the LingBot-Map weights in Settings › Models."
         }
         return nil
     }

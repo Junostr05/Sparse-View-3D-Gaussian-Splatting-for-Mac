@@ -9,6 +9,7 @@ import SplatTraining
 struct TrainingSection: View {
     let document: Binding<ProjectDocument>
     let model: ProjectModel
+    let pipeline: PipelineModel
     let mode: InspectorMode
 
     var body: some View {
@@ -68,7 +69,7 @@ struct TrainingSection: View {
             }
             .disabled(model.isBuildingCloud)
             .help("Which method builds the point cloud. LingBot-Map needs LingBot-Map poses.")
-            LabeledContent("Depth", value: model.depthEstimatorNote ?? "Chosen in the Depth Model section")
+            DepthEstimatorRow(pipeline: pipeline, document: document, isTraining: model.isTraining || model.isBuildingCloud)
             if model.isBuildingCloud {
                 TaskProgressRow(status: model.pointCloudStatus ?? "Generating\u{2026}") {
                     model.cancelPointCloud()

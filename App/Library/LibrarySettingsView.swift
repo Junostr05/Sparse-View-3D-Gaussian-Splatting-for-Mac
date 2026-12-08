@@ -30,7 +30,6 @@ struct LibrarySettingsView: View {
                 .foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
-        .padding()
-        .frame(width: 460)
+        .frame(width: 560)
     }
 }
