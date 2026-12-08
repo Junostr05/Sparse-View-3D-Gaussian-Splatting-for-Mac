@@ -1,5 +1,6 @@
 import SwiftUI
 import SplatCore
+import SplatDepth
 import SplatTraining
 
 /// The Training section of the project inspector: the preset, the primary action and the run's progress.
@@ -18,6 +19,9 @@ struct TrainingSection: View {
             resolutionControl
             focusControl
             trainingControls
+            if model.isTraining {
+                depthPreviewRow
+            }
             if model.isContinuing {
                 LabeledContent("Round", value: "\(model.round)")
                 LabeledContent("Total iterations", value: model.totalIterations.formatted())
@@ -30,6 +34,26 @@ struct TrainingSection: View {
             } header: {
                 Text("Gaussian Splat")
             }
+        }
+    }
+
+    /// The last depth map computed, shown until the next one replaces it. Content, not chrome: no glass.
+    @ViewBuilder
+    private var depthPreviewRow: some View {
+        if let preview = model.depthPreview, let image = preview.makeCGImage() {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .interpolation(.medium)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: .infinity, maxHeight: 180)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                Text("Depth of \(preview.viewName). Near is bright.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Depth map of \(preview.viewName)")
         }
     }
 
@@ -53,6 +77,7 @@ struct TrainingSection: View {
                         .monospacedDigit()
                 }
                 .accessibilityElement(children: .combine)
+                depthPreviewRow
                 Button("Cancel", role: .cancel) {
                     model.cancelPointCloud()
                 }

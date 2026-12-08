@@ -238,6 +238,8 @@ final class ProjectModel {
     /// What the point cloud generation is doing right now ("Depth: view 12 of 188"), with the elapsed time.
     private(set) var pointCloudStatus: String?
     @ObservationIgnored private var pointCloudTask: Task<Void, Never>?
+    /// The latest depth map computed while depth runs (point cloud or training), until the next one replaces it.
+    private(set) var depthPreview: DepthPreviewImage?
 
     /// An autosave of an interrupted run that is newer than the latest checkpoint. Offered by the recovery banner.
     private(set) var pendingRecovery: AutosaveManifest?
@@ -614,11 +616,21 @@ final class ProjectModel {
                               useRefinedPoses: Bool,
                               progress: (@Sendable (String) -> Void)? = nil,
                               skipDepthModel: Bool = false) async throws -> DepthPreparedRun {
+        // Each finished depth map is shown until the next one replaces it.
+        let showPreview: @Sendable (DepthPreviewImage) -> Void = { image in
+            Task { @MainActor in
+                self.depthPreview = image
+            }
+        }
+        defer {
+            depthPreview = nil
+        }
         let depth: DepthPreparedRun = try await DepthPipeline.prepare(contents: contents,
                                                                       store: PipelineModel.makeModelStore(),
                                                                       useRefinedPoses: useRefinedPoses,
                                                                       progress: progress,
-                                                                      skipDepthModel: skipDepthModel)
+                                                                      skipDepthModel: skipDepthModel,
+                                                                      depthPreview: showPreview)
         depthStatuses = depth.statuses
         depthEstimatorNote = depth.estimatorNote
         warningMessage = depth.warnings.isEmpty ? nil : depth.warnings.joined(separator: " ")

@@ -77,7 +77,8 @@ public enum DepthPreparation {
     /// `seed` and its index, so the result does not depend on the order of work.
     public static func prepare(_ dataset: TrainingDataset, provider: (any DepthProvider)?, trustMetric: Bool,
                                settings: DepthPriorSettings, seed: UInt64,
-                               progress: ((Int, Int) -> Void)? = nil) -> (dataset: TrainingDataset, report: DepthPreparationReport) {
+                               progress: ((Int, Int) -> Void)? = nil,
+                               preview: ((DepthPreviewImage) -> Void)? = nil) -> (dataset: TrainingDataset, report: DepthPreparationReport) {
         guard let provider else {
             let statuses: [ViewDepthStatus] = [ViewDepthStatus](repeating: .none, count: dataset.views.count)
             return (dataset, DepthPreparationReport(views: statuses))
@@ -103,6 +104,10 @@ public enum DepthPreparation {
                                                    seed: seed &+ UInt64(index))
             prepared.views[index].depth = outcome.prior
             statuses.append(outcome.status)
+            if let preview, let prior = outcome.prior,
+               let image = DepthPreviewImage.make(viewName: dataset.views[index].name, prior: prior) {
+                preview(image)
+            }
         }
         return (prepared, DepthPreparationReport(views: statuses))
     }
