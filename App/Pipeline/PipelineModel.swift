@@ -99,6 +99,10 @@ nonisolated enum PipelineWork {
                               da3Package: AvailablePackage?,
                               lingBotWeights: URL?,
                               progress: @escaping @Sendable (String) -> Void = { _ in }) async -> PoseRun {
+        // The LingBot-Map model stays loaded during the run and is released when the whole pose step has finished.
+        defer {
+            LingBotModelCache.shared.unload()
+        }
         let apple: ApplePhotogrammetryPoseProvider = ApplePhotogrammetryPoseProvider()
         let depthAnything: DepthAnything3PoseProvider? = da3Package.map {
             DepthAnything3PoseProvider(packageURL: $0.url, isBundled: $0.isBundled)

@@ -64,6 +64,10 @@ public final class LingBotDepthEstimator: DepthProvider, Sendable {
     // MARK: - Inference
 
     private func runAll() throws(MonocularDepthError) -> [String: DepthMap] {
+        // The model is released once every view has its depth, not after each group.
+        defer {
+            LingBotModelCache.shared.unload()
+        }
         // One sequence per image size, in the order the sizes first appear.
         var order: [String] = []
         var groups: [String: [TrainingView]] = [:]
