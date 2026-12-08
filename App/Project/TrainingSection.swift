@@ -76,10 +76,13 @@ struct TrainingSection: View {
                 }
                 depthPreviewRow
             } else {
-                Button("Generate Point Cloud") {
+                // Once there is a point cloud or a trained splat, this is a redo and no longer the main action.
+                let isDone: Bool = model.pointCloudSummary != nil
+                    || !document.wrappedValue.contents.manifest.checkpoints.isEmpty
+                Button(isDone ? "Regenerate Point Cloud" : "Generate Point Cloud") {
                     model.showDenseCloud(document: document)
                 }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(isDone ? AnyPrimitiveButtonStyle(.glass) : AnyPrimitiveButtonStyle(.glassProminent))
                 .disabled(model.isTraining || document.wrappedValue.contents.manifest.imageFiles.isEmpty)
                 .help("Builds the point cloud with the chosen method and shows it as points. Nothing is trained.")
             }

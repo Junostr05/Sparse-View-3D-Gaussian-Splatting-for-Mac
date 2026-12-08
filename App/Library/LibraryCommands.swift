@@ -12,6 +12,7 @@ struct LibraryCommands: Commands {
     let store: LibraryStore
 
     @Environment(\.openWindow) private var openWindow
+    @FocusedValue(\.reloadLibrary) private var reload: ReloadLibraryAction?
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -20,6 +21,14 @@ struct LibraryCommands: Commands {
                 openWindow(id: LibraryWindow.id)
             }
             .keyboardShortcut("n", modifiers: .command)
+        }
+        // View › Reload Library (⌘R): a shortcut inside a toolbar menu does not fire, so it lives in the menu bar.
+        CommandGroup(after: .toolbar) {
+            Button("Reload Library") {
+                reload?.perform()
+            }
+            .keyboardShortcut("r", modifiers: .command)
+            .disabled(reload == nil)
         }
         CommandGroup(before: .windowList) {
             Button("Show Library") {

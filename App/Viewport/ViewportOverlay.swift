@@ -135,8 +135,13 @@ struct ViewportOverlay: View {
                 Self.drawGizmo(into: &context, size: size, rotation: projection.rotation)
             }
             if showsCameras {
+                // Looking through a camera, its own frustum would only frame the screen with lines; it is left out.
+                let isLookingThroughActive: Bool = activeCamera.map { index in
+                    index < scene.cameraCentres.count
+                        && simd_distance(scene.cameraCentres[index], camera.eye) < 0.01 * max(scene.sceneRadius, 1e-6)
+                } ?? false
                 Self.drawCameras(into: &context, segments: scene.frusta, projection: projection,
-                                 viewSize: viewSize, active: activeCamera)
+                                 viewSize: viewSize, active: activeCamera, hidesActive: isLookingThroughActive)
                 if showsNames {
                     Self.drawNames(into: &context, scene: scene, projection: projection,
                                    eye: camera.eye, viewSize: viewSize, ink: ink)
@@ -188,7 +193,8 @@ struct ViewportOverlay: View {
                                     segments: [OverlaySegment],
                                     projection: Camera,
                                     viewSize: SIMD2<Float>,
-                                    active: Int?) {
+                                    active: Int?,
+                                    hidesActive: Bool) {
         let projected: [ProjectedOverlaySegment] = OverlayGeometry.project(
             segments: segments, camera: projection, viewSize: viewSize)
         var others: Path = Path()
@@ -196,6 +202,7 @@ struct ViewportOverlay: View {
         for line in projected {
             guard case .camera(let index) = line.role else { continue }
             if index == active {
+                if hidesActive { continue }
                 selected.move(to: point(line.start))
                 selected.addLine(to: point(line.end))
             } else {

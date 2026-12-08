@@ -55,3 +55,19 @@ struct ProjectCommands: Commands {
         }
     }
 }
+
+/// Reloads the library from its folder; published by the library window while it is focused.
+struct ReloadLibraryAction {
+    let perform: () -> Void
+}
+
+private struct ReloadLibraryKey: FocusedValueKey {
+    typealias Value = ReloadLibraryAction
+}
+
+extension FocusedValues {
+    var reloadLibrary: ReloadLibraryAction? {
+        get { self[ReloadLibraryKey.self] }
+        set { self[ReloadLibraryKey.self] = newValue }
+    }
+}
