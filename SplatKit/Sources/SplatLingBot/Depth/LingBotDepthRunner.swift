@@ -86,13 +86,12 @@ public enum LingBotDepthRunner {
         }
         let input: MLXArray = MLXArray(values, [1, frames.count, modelHeight, modelWidth, 3])
 
-        let model: GCTStream = LingBotPoseProvider.makeModel()
         let depthValues: [Float]
         let confidenceValues: [Float]
         do {
-            _ = try LingBotWeightLoader.load(into: model, from: weightsURL.path)
-            let predictions: GCTStreamPredictions = try model.inferenceStreaming(
-                images: input, numScaleFrames: min(4, frames.count), keyframeInterval: 1)
+            let predictions: GCTStreamPredictions = try LingBotModelCache.shared.withModel(weightsURL: weightsURL) { model in
+                try model.inferenceStreaming(images: input, numScaleFrames: min(4, frames.count), keyframeInterval: 1)
+            }
             eval(predictions.depth, predictions.depthConf)
             depthValues = predictions.depth.asArray(Float.self)
             confidenceValues = predictions.depthConf.asArray(Float.self)

@@ -14,9 +14,12 @@ public struct LingBotPoseProvider: PoseProvider {
     public var name: String { Self.providerName }
     /// The converted weights file.
     public let weightsURL: URL
+    /// Receives short status lines while the run goes on ("frame 12 of 60"). Called off the main actor.
+    public let progress: (@Sendable (String) -> Void)?
 
-    public init(weightsURL: URL) {
+    public init(weightsURL: URL, progress: (@Sendable (String) -> Void)? = nil) {
         self.weightsURL = weightsURL
+        self.progress = progress
     }
 
     @concurrent
@@ -53,14 +56,21 @@ public struct LingBotPoseProvider: PoseProvider {
         }
         let inputImages: MLXArray = MLXArray(values, [1, prepared.count, first.height, first.width, 3])
 
-        let model: GCTStream = Self.makeModel()
+        let report: @Sendable (String) -> Void = progress ?? { _ in }
+        let frameTotal: Int = prepared.count
         let poseEncoding: MLXArray
         let depthValues: [Float]
         let confidenceValues: [Float]
         do {
-            _ = try LingBotWeightLoader.load(into: model, from: weightsURL.path)
-            let predictions: GCTStreamPredictions = try model.inferenceStreaming(
-                images: inputImages, numScaleFrames: min(4, prepared.count), keyframeInterval: 1)
+            report("Loading LingBot-Map\u{2026}")
+            // The model stays loaded between runs (LingBotModelCache), so only the first run pays for the weights.
+            let predictions: GCTStreamPredictions = try LingBotModelCache.shared.withModel(weightsURL: weightsURL) { model in
+                try model.inferenceStreaming(
+                    images: inputImages, numScaleFrames: min(4, frameTotal), keyframeInterval: 1
+                ) { done, total in
+                    report("LingBot-Map: frame \(done) of \(total)")
+                }
+            }
             poseEncoding = predictions.poseEnc
             eval(poseEncoding, predictions.depth, predictions.depthConf)
             depthValues = predictions.depth.asArray(Float.self)
