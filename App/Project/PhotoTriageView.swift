@@ -73,6 +73,7 @@ struct PhotoTriageSection: View {
     let document: Binding<ProjectDocument>
     let model: ProjectModel
     @State private var triage = PhotoTriageModel()
+    @State private var showsAllPhotos: Bool = false
 
     var body: some View {
         let contents: ProjectContents = document.wrappedValue.contents
@@ -96,8 +97,15 @@ struct PhotoTriageSection: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
 
-            ForEach(names, id: \.self) { name in
+            // Only the photos worth a look are listed; the full list is one click away. The image sidebar lists all of them.
+            let flagged: [String] = flaggedNames(names)
+            ForEach(flagged, id: \.self) { name in
                 photoRow(name: name, isUsed: !excluded.contains(name), usedCount: usedCount)
+            }
+            DisclosureGroup("All \(names.count) photos", isExpanded: $showsAllPhotos) {
+                ForEach(names, id: \.self) { name in
+                    photoRow(name: name, isUsed: !excluded.contains(name), usedCount: usedCount)
+                }
             }
 
             Button("Auto-exclude Flagged") {

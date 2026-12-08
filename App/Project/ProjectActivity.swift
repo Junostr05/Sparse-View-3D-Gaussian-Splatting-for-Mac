@@ -116,6 +116,7 @@ struct ActivityCapsule: View {
             .padding(.vertical, 10)
             .glassEffect(.regular, in: .capsule)
         }
+        .padding(.horizontal, 12)
         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
         .accessibilityElement(children: .contain)
     }
@@ -132,37 +133,55 @@ struct NextStepCapsule: View {
     var body: some View {
         let hasPointCloud: Bool = model.pointCloudSummary != nil
         GlassEffectContainer {
-            HStack(spacing: 10) {
+            // Narrow viewports drop the sentence first, then the title: the buttons always fit on one line.
+            ViewThatFits(in: .horizontal) {
+                content(hasPointCloud: hasPointCloud, showsTitle: true, showsSentence: true)
+                content(hasPointCloud: hasPointCloud, showsTitle: true, showsSentence: false)
+                content(hasPointCloud: hasPointCloud, showsTitle: false, showsSentence: false)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .glassEffect(.regular, in: .capsule)
+        }
+        .padding(.horizontal, 12)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func content(hasPointCloud: Bool, showsTitle: Bool, showsSentence: Bool) -> some View {
+        HStack(spacing: 10) {
+            if showsTitle {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(hasPointCloud ? "Point cloud ready" : "Poses ready")
                         .font(.headline)
-                    Text(hasPointCloud ? "Train a Gaussian splat for a photoreal scene." : "Next: build the point cloud, or train right away.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
+                    if showsSentence {
+                        Text(hasPointCloud ? "Train a Gaussian splat for a photoreal scene." : "Build the point cloud, or train right away.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                if !hasPointCloud {
-                    Button("Generate Point Cloud", action: actions.generatePointCloud)
-                        .buttonStyle(.glassProminent)
-                        .disabled(!actions.canGeneratePointCloud)
-                }
-                Button("Train Splat", action: actions.train)
-                    .buttonStyle(hasPointCloud ? AnyPrimitiveButtonStyle(.glassProminent) : AnyPrimitiveButtonStyle(.glass))
-                    .disabled(!actions.canTrain)
-                Button {
-                    onDismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Hide the next step")
-                .help("Hide this hint. The steps stay in the Workflow tab and the Project menu.")
+                .fixedSize()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .glassEffect(.regular, in: .capsule)
+            if !hasPointCloud {
+                Button("Generate Point Cloud", action: actions.generatePointCloud)
+                    .buttonStyle(.glassProminent)
+                    .disabled(!actions.canGeneratePointCloud)
+                    .fixedSize()
+            }
+            Button("Train Splat", action: actions.train)
+                .buttonStyle(hasPointCloud ? AnyPrimitiveButtonStyle(.glassProminent) : AnyPrimitiveButtonStyle(.glass))
+                .disabled(!actions.canTrain)
+                .fixedSize()
+            Button {
+                onDismiss()
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("Hide the next step")
+            .help("Hide this hint. The steps stay in the Workflow tab and the Project menu.")
         }
-        .accessibilityElement(children: .contain)
+        .fixedSize()
     }
 
     /// Shown when the project has poses and no trained splat, and nothing runs.

@@ -41,6 +41,8 @@ struct SparseSplatApp: App {
                           packageURL: file.fileURL,
                           queue: queue)
         }
+        // Room for the image sidebar, the viewport and the inspector side by side.
+        .defaultSize(width: 1440, height: 900)
         .defaultLaunchBehavior(.suppressed)
 
         DocumentGroup(viewing: SplatDocument.self) { file in

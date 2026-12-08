@@ -66,11 +66,6 @@ struct ProjectImageSidebar: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            if isPosed && !isExcluded {
-                Image(systemName: "camera.viewfinder")
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Camera placed")
-            }
         }
         .accessibilityElement(children: .combine)
         .help(isPosed ? "Select to view the scene from this image's camera." : name)
