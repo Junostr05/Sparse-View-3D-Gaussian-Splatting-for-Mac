@@ -469,10 +469,9 @@ extension DepthEstimatorKind {
 struct DepthModelSection: View {
     let pipeline: PipelineModel
     let isTraining: Bool
-    let isExpanded: Binding<Bool>
 
     var body: some View {
-        Section(isExpanded: isExpanded) {
+        Section {
             Text("Gives depth guidance to projects without depth maps. Depth Anything 3 \u{00A9} ByteDance, Apache-2.0; converted to Core ML and quantised by SparseSplat.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -645,7 +644,6 @@ private struct DepthModelRow: View {
 /// The weights are not bundled and not downloaded by the app: their licence is not cleared yet.
 struct LingBotModelSection: View {
     let pipeline: PipelineModel
-    let isExpanded: Binding<Bool>
     @State private var isConfirmingRemoval = false
 
     /// Memory the model is meant for. Below it the section shows a warning; the run can still start.
@@ -659,7 +657,7 @@ struct LingBotModelSection: View {
     private static let weightsType: UTType = UTType(filenameExtension: "safetensors") ?? .data
 
     var body: some View {
-        Section(isExpanded: isExpanded) {
+        Section {
             LabeledContent("LingBot-Map weights", value: statusText)
             Text("Poses and depth from video. Download and Convert fetches the 4.6 GB checkpoint from Hugging Face and prepares it on this Mac.")
                 .font(.footnote)
@@ -760,7 +758,6 @@ struct LingBotModelSection: View {
 /// by the user, and removal. The model is not published, so it can only be imported.
 struct PoseFreeModelSection: View {
     let pipeline: PipelineModel
-    let isExpanded: Binding<Bool>
     @State private var isConfirmingRemoval = false
 
     /// `.mlpackage` directory packages. Falls back to the generic package type when the extension is not registered.
@@ -770,7 +767,7 @@ struct PoseFreeModelSection: View {
         let descriptor: ModelDescriptor = PipelineModel.da3Descriptor
         // A bundled package is part of the app: nothing to import or remove.
         let isBundled: Bool = pipeline.da3Package?.isBundled ?? false
-        Section(isExpanded: isExpanded) {
+        Section {
             LabeledContent(descriptor.displayName, value: statusText)
             Text(isBundled
                  ? "Bundled with this app. Fallback when Apple Photogrammetry cannot register the photos. It estimates poses without a calibrated camera and is less accurate than Apple Photogrammetry."

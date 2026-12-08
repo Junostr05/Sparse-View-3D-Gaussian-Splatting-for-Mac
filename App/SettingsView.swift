@@ -13,7 +13,7 @@ struct SettingsView: View {
                     UpdatesSection()
                 }
                 .formStyle(.grouped)
-                .frame(width: 560)
+                .frame(width: 560, height: 340)
             }
             Tab("Models", systemImage: "cpu") {
                 ModelsSettingsView()
@@ -30,9 +30,9 @@ struct ModelsSettingsView: View {
 
     var body: some View {
         Form {
-            DepthModelSection(pipeline: pipeline, isTraining: false, isExpanded: .constant(true))
-            LingBotModelSection(pipeline: pipeline, isExpanded: .constant(true))
-            PoseFreeModelSection(pipeline: pipeline, isExpanded: .constant(true))
+            DepthModelSection(pipeline: pipeline, isTraining: false)
+            LingBotModelSection(pipeline: pipeline)
+            PoseFreeModelSection(pipeline: pipeline)
         }
         .formStyle(.grouped)
         .frame(width: 560, height: 620)
