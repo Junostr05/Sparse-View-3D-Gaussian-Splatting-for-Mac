@@ -324,6 +324,9 @@ final class PipelineModel {
     /// The converted LingBot-Map weights in the store, or `nil` when none are imported. Not bundled with the app.
     private(set) var lingBotWeightsURL: URL?
     private(set) var isImportingLingBot: Bool = false
+    /// Progress of the download and conversion started by `installLingBot`. `nil` when none runs.
+    private(set) var lingBotInstallPhase: LingBotInstaller.Phase?
+    @ObservationIgnored private var lingBotInstallTask: Task<Void, Never>?
     private(set) var lingBotError: String?
     private(set) var isImportingDA3: Bool = false
     private(set) var da3Error: String?
@@ -783,6 +786,38 @@ final class PipelineModel {
     /// Re-reads whether the converted LingBot-Map weights are imported.
     func refreshLingBot() {
         lingBotWeightsURL = Self.lingBotStore()?.installedWeightsURL()
+    }
+
+    /// Starts the download, check and conversion of the LingBot-Map checkpoint. Only runs when the user presses the
+    /// button. Progress goes to `lingBotInstallPhase`, failures to `lingBotError`.
+    func installLingBot() {
+        guard !isImportingLingBot, !isEstimating, let store = Self.lingBotStore() else {
+            return
+        }
+        isImportingLingBot = true
+        lingBotError = nil
+        lingBotInstallPhase = .downloading(0)
+        lingBotInstallTask = Task {
+            do {
+                try await LingBotInstaller.install(into: store) { phase in
+                    Task { @MainActor in
+                        self.lingBotInstallPhase = phase
+                    }
+                }
+            } catch is CancellationError {
+                // Cancelled by the user: nothing to report.
+            } catch {
+                self.lingBotError = Self.errorText(error)
+            }
+            self.lingBotInstallPhase = nil
+            self.isImportingLingBot = false
+            self.refreshLingBot()
+        }
+    }
+
+    /// Stops a running download. The conversion step is not interrupted once it has started.
+    func cancelLingBotInstall() {
+        lingBotInstallTask?.cancel()
     }
 
     /// Checks and copies the user's converted LingBot-Map file into the store. The copy runs off the main actor.
