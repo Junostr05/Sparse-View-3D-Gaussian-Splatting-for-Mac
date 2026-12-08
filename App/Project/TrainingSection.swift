@@ -199,6 +199,14 @@ struct TrainingSection: View {
             .buttonStyle(.glassProminent)
             .help("Reconstruct the scene from the imported photos with the current preset.")
         }
+        if !model.isTraining {
+            Button("Show Dense Cloud") {
+                model.showDenseCloud(document: document)
+            }
+            .buttonStyle(.bordered)
+            .disabled(model.isBuildingCloud || document.wrappedValue.contents.manifest.imageFiles.isEmpty)
+            .help("Builds the dense point cloud from the depth of every view and shows it as points. Nothing is trained.")
+        }
     }
 
     /// Round length, endless mode and Gaussian growth for "Continue Training".
