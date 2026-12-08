@@ -231,6 +231,8 @@ final class ProjectModel {
     private(set) var depthEstimatorNote: String?
     /// The viewport model. Created from the stored checkpoint, or from the initial cloud of a run.
     private(set) var viewer: ViewerModel?
+    /// `true` while the dense cloud preview computes its depth and cloud. Nothing else runs then.
+    private(set) var isBuildingCloud: Bool = false
 
     /// An autosave of an interrupted run that is newer than the latest checkpoint. Offered by the recovery banner.
     private(set) var pendingRecovery: AutosaveManifest?
@@ -538,6 +540,39 @@ final class ProjectModel {
 
     /// Depth preparation shared by a run and a continuation. Depth problems never fail it: they only appear in
     /// the status and the warning. Maps the monocular model produced are cached in the project.
+    /// Builds the dense cloud from the depth of every view, the cloud training starts from, and shows it as points in
+    /// the viewport. Nothing is trained and the saved model is not changed.
+    func showDenseCloud(document: Binding<ProjectDocument>) {
+        guard !isTraining, !isBuildingCloud else {
+            return
+        }
+        let contents: ProjectContents = document.wrappedValue.contents
+        guard !contents.manifest.imageFiles.isEmpty else {
+            errorMessage = "Import a capture before showing the dense cloud."
+            return
+        }
+        errorMessage = nil
+        isBuildingCloud = true
+        Task {
+            await self.runDenseCloudPreview(contents: contents, document: document)
+        }
+    }
+
+    private func runDenseCloudPreview(contents: ProjectContents, document: Binding<ProjectDocument>) async {
+        do {
+            let depth: DepthPreparedRun = try await prepareDepth(contents: contents, document: document,
+                                                                 useRefinedPoses: false)
+            let cloud: GaussianCloud = await DepthPipeline.previewCloud(depth)
+            let shown: ViewerModel = makeViewer(cloud: cloud, contents: contents, document: document,
+                                                baseIsCheckpoint: false)
+            shown.displayMode = .points
+            viewer = shown
+        } catch {
+            errorMessage = Self.describe(error)
+        }
+        isBuildingCloud = false
+    }
+
     private func prepareDepth(contents: ProjectContents,
                               document: Binding<ProjectDocument>,
                               useRefinedPoses: Bool) async throws -> DepthPreparedRun {
