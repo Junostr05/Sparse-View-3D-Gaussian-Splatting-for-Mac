@@ -100,7 +100,8 @@ enum IntentWork {
                                                             base: base,
                                                             inputKind: inputKind,
                                                             preference: .apple,
-                                                            da3Package: nil)
+                                                            da3Package: nil,
+                                                            lingBotWeights: nil)
         switch run {
         case .imported(let contents, let summary):
             try ProjectPackageFiles.write(contents, to: package)

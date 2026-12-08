@@ -213,12 +213,18 @@ struct PipelineInspector: View {
             Picker("Method", selection: methodBinding) {
                 ForEach(PoseMethodPreference.allCases, id: \.self) { preference in
                     Text(preference.title)
-                        .disabled(preference == .depthAnything3 && pipeline.da3PackageURL == nil)
+                        .disabled((preference == .depthAnything3 && pipeline.da3PackageURL == nil)
+                                  || (preference == .lingBot && !pipeline.canUseLingBot))
                         .tag(preference)
                 }
             }
             .disabled(pipeline.isEstimating)
-            .help("How the camera poses are found. Automatic falls back to Depth Anything 3 when its package is installed.")
+            .help("How the camera poses are found. Automatic falls back to Depth Anything 3 when its package is installed. LingBot-Map runs on videos with imported weights.")
+            if pipeline.poseMethodPreference == .lingBot, let reason = pipeline.lingBotUnavailableReason {
+                Text(reason)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if pipeline.isEstimating {
                 HStack(spacing: 8) {
                     ProgressView()
@@ -587,6 +593,96 @@ private struct DepthModelRow: View {
             return "Download Again (\(size))"
         }
         return "Download (\(size))"
+    }
+}
+
+/// LingBot-Map weights: whether the converted file is imported, how to produce it, import from disk and removal.
+/// The weights are not bundled and not downloaded by the app: their licence is not cleared yet.
+struct LingBotModelSection: View {
+    let pipeline: PipelineModel
+    let isExpanded: Binding<Bool>
+    @State private var isConfirmingRemoval = false
+
+    /// Memory the model is meant for. Below it the section shows a warning; the run can still start.
+    private static let recommendedMemoryBytes: UInt64 = 16 * 1024 * 1024 * 1024
+
+    private static var hasRecommendedMemory: Bool {
+        ProcessInfo.processInfo.physicalMemory >= recommendedMemoryBytes
+    }
+
+    /// The converted MLX checkpoint, a single safetensors file.
+    private static let weightsType: UTType = UTType(filenameExtension: "safetensors") ?? .data
+
+    var body: some View {
+        Section(isExpanded: isExpanded) {
+            LabeledContent("LingBot-Map weights", value: statusText)
+            Text("LingBot-Map estimates camera poses from video. The app needs the converted MLX file lingbot-map-long-mlx-fp32.safetensors (about 4.6 GB, float32), not the original PyTorch checkpoint.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text("1. Get the original LingBot-Map v1 long checkpoint from its project. Its licence is not cleared for redistribution, so the app does not download it.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text("2. Convert it with Tools/lingbot/convert_weights.py in the repository. The README there lists the steps.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text("3. Import the resulting .safetensors file here.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            if !Self.hasRecommendedMemory {
+                Text("This Mac has less than 16 GB of memory. LingBot-Map may run out of memory. You can still start it.")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            Button("Import Converted File\u{2026}") {
+                chooseAndImport()
+            }
+            .buttonStyle(.bordered)
+            .disabled(pipeline.isImportingLingBot || pipeline.isEstimating)
+            .help("Import the converted LingBot-Map weights (.safetensors) from disk.")
+            if pipeline.lingBotWeightsURL != nil {
+                Button("Remove", role: .destructive) {
+                    isConfirmingRemoval = true
+                }
+                .buttonStyle(.bordered)
+                .disabled(pipeline.isImportingLingBot || pipeline.isEstimating)
+            }
+            if let error = pipeline.lingBotError {
+                Text(error)
+                    .foregroundStyle(.red)
+            }
+        } header: {
+            Text("LingBot-Map")
+        }
+        .confirmationDialog("Remove the LingBot-Map weights?", isPresented: $isConfirmingRemoval) {
+            Button("Remove", role: .destructive) {
+                pipeline.removeLingBot()
+            }
+        } message: {
+            Text("The imported file is deleted. Import it again to use LingBot-Map poses.")
+        }
+    }
+
+    private var statusText: String {
+        if pipeline.isImportingLingBot {
+            return "Importing\u{2026}"
+        }
+        return pipeline.lingBotWeightsURL == nil ? "Not imported" : "Imported"
+    }
+
+    /// Opens a panel for the converted file. `runModal` keeps the panel on the main actor.
+    private func chooseAndImport() {
+        let panel = NSOpenPanel()
+        panel.message = "Choose the converted LingBot-Map weights (.safetensors)."
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [Self.weightsType]
+        guard panel.runModal() == .OK, let url = panel.url else {
+            return
+        }
+        Task {
+            await pipeline.importLingBot(from: url)
+        }
     }
 }
 

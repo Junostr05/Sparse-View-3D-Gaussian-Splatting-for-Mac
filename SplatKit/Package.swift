@@ -33,6 +33,7 @@ targets += [
         name: "SplatLingBot",
         dependencies: [
             "SplatCore",
+            "SplatIO",
             .product(name: "MLX", package: "mlx-swift"),
             .product(name: "MLXNN", package: "mlx-swift"),
         ]

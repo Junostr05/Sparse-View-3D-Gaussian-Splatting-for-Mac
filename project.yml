@@ -22,6 +22,8 @@ targets:
         product: SplatTraining
       - package: SplatKit
         product: SplatDepth
+      - package: SplatKit
+        product: SplatLingBot
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.junostr05.SparseSplat
