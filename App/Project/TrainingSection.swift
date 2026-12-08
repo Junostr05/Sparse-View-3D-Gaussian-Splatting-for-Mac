@@ -11,7 +11,9 @@ struct TrainingSection: View {
     let mode: InspectorMode
 
     var body: some View {
-        Section("Training") {
+        Group {
+            pointCloudSection
+            Section {
             presetPicker
             resolutionControl
             focusControl
@@ -25,6 +27,35 @@ struct TrainingSection: View {
             }
             // The live charts and figures; hidden until a run has produced history.
             TrainingDashboardView(model: model)
+            } header: {
+                Text("Gaussian Splat")
+            }
+        }
+    }
+
+    /// The point cloud comes first: the starting cloud of a splat, shown as points, with the method that builds it.
+    /// Nothing is trained here, and the Gaussian splat below is optional.
+    private var pointCloudSection: some View {
+        Section {
+            Picker("Point cloud from", selection: pointCloudSourceBinding) {
+                Text("Depth model").tag(PointCloudSource.depthModel)
+                Text("LingBot-Map").tag(PointCloudSource.lingBot)
+                    .disabled(document.wrappedValue.contents.manifest.poseMethod != .lingBot)
+            }
+            .disabled(model.isBuildingCloud)
+            .help("Which method builds the point cloud. LingBot-Map needs LingBot-Map poses.")
+            LabeledContent("Depth", value: model.depthEstimatorNote ?? "Chosen in the Depth Model section")
+            Button(model.isBuildingCloud ? "Generating\u{2026}" : "Generate Point Cloud") {
+                model.showDenseCloud(document: document)
+            }
+            .buttonStyle(.glassProminent)
+            .disabled(model.isBuildingCloud || model.isTraining || document.wrappedValue.contents.manifest.imageFiles.isEmpty)
+            .help("Builds the point cloud with the chosen method and shows it as points. Nothing is trained.")
+            if let summary = model.pointCloudSummary {
+                LabeledContent("Points", value: summary)
+            }
+        } header: {
+            Text("Point Cloud")
         }
     }
 
@@ -198,20 +229,6 @@ struct TrainingSection: View {
             }
             .buttonStyle(.glassProminent)
             .help("Reconstruct the scene from the imported photos with the current preset.")
-        }
-        if !model.isTraining {
-            Picker("Point cloud from", selection: pointCloudSourceBinding) {
-                Text("Depth model").tag(PointCloudSource.depthModel)
-                Text("LingBot-Map").tag(PointCloudSource.lingBot)
-                    .disabled(document.wrappedValue.contents.manifest.poseMethod != .lingBot)
-            }
-            .help("Which method builds the starting point cloud. LingBot-Map needs LingBot-Map poses.")
-            Button("Generate Point Cloud") {
-                model.showDenseCloud(document: document)
-            }
-            .buttonStyle(.bordered)
-            .disabled(model.isBuildingCloud || document.wrappedValue.contents.manifest.imageFiles.isEmpty)
-            .help("Builds the starting point cloud with the chosen method and shows it as points. Nothing is trained.")
         }
     }
 

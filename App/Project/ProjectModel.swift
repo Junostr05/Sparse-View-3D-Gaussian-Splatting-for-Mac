@@ -233,6 +233,8 @@ final class ProjectModel {
     private(set) var viewer: ViewerModel?
     /// `true` while the dense cloud preview computes its depth and cloud. Nothing else runs then.
     private(set) var isBuildingCloud: Bool = false
+    /// Number of points of the last generated point cloud, shown in the Point Cloud section.
+    private(set) var pointCloudSummary: String?
 
     /// An autosave of an interrupted run that is newer than the latest checkpoint. Offered by the recovery banner.
     private(set) var pendingRecovery: AutosaveManifest?
@@ -552,6 +554,7 @@ final class ProjectModel {
             return
         }
         errorMessage = nil
+        pointCloudSummary = nil
         isBuildingCloud = true
         Task {
             await self.runDenseCloudPreview(contents: contents, document: document)
@@ -567,6 +570,7 @@ final class ProjectModel {
                                                 baseIsCheckpoint: false)
             shown.displayMode = .points
             viewer = shown
+            pointCloudSummary = "\(cloud.count.formatted()) points"
         } catch {
             errorMessage = Self.describe(error)
         }
