@@ -148,10 +148,15 @@ struct ProjectInspector: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
                     .accessibilityHidden(true)
+                // No `fixedSize` here: while the window works out its minimum size the text is offered no width, would
+                // wrap letter by letter and make the window taller than the screen.
                 Text(message)
                     .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(message)
             }
+            .layoutPriority(1)
             Button("Dismiss", action: dismiss)
                 .buttonStyle(.bordered)
                 .accessibilityHint("Hides this error message.")

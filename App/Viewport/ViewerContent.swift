@@ -17,6 +17,9 @@ struct ViewerContent: View {
                 Color.clear
             case .ready(let session):
                 ViewportView(model: model, session: session)
+                    // The Metal view and its coordinator keep the model they were made with. A new model (a new point
+                    // cloud, a new pose preview) needs a new view, or the old cloud stays on screen and looks frozen.
+                    .id(ObjectIdentifier(model))
                     .accessibilityLabel("3D viewport")
                     .overlay {
                         ViewportOverlay(model: model)

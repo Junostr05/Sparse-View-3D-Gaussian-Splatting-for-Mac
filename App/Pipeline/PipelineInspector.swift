@@ -516,11 +516,15 @@ struct DepthEstimatorRow: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if isTraining {
+            if usesLingBot {
+                Text("The point cloud comes from LingBot-Map's own depth.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else if isTraining {
                 Text("Stop the run to change the depth estimator.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            } else if !usesLingBot && !pipeline.isDepthReady(selected) {
+            } else if !pipeline.isDepthReady(selected) {
                 Text(selected == .lingBot
                      ? "Needs the LingBot-Map weights. Get them in Settings › Models."
                      : selected.needsImportedPackage
@@ -537,7 +541,7 @@ struct DepthEstimatorRow: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if !pipeline.isDepthReady(selected) {
+            if !usesLingBot && !pipeline.isDepthReady(selected) {
                 SettingsLink {
                     Text("Manage Models\u{2026}")
                 }
