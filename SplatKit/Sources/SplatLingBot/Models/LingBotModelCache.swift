@@ -43,7 +43,9 @@ public final class LingBotModelCache: @unchecked Sendable {
             current.model.cleanKVCache()
             Memory.clearCache()
         }
-        return try body(current.model)
+        return try KVCache.$storageType.withValue(.float16) {
+            try body(current.model)
+        }
     }
 
     /// Drops the model and its cached memory. The next run loads the weights again.

@@ -22,8 +22,9 @@ public struct LingBotPoseProvider: PoseProvider {
         self.progress = progress
     }
 
-    /// Frames per window and frames shared by consecutive windows. A window is one streaming run (about 260 MB of cache
-    /// per frame), so a long video is cut into windows of this size and aligned through the shared frames.
+    /// Frames per window and frames shared by consecutive windows. A window is one streaming run (about 130 MB of cache
+    /// per frame on top of the 4.6 GB model), so a long video is cut into windows of this size and aligned through the
+    /// shared frames.
     public static let windowFrames: Int = 32
     public static let overlapFrames: Int = 8
 

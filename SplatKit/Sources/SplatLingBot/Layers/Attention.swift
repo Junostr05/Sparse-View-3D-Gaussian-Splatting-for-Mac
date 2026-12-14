@@ -23,6 +23,10 @@ import MLXNN
 /// Python `kv_cache` dict: keys `k_{i}`, `v_{i}`, `k_{i}_special`, `v_{i}_special` and the `_skip_append` flag.
 /// A missing key is Python `None`.
 public final class KVCache {
+    /// Precision the cached keys and values are stored in. Float32 matches the Python reference (the parity tests);
+    /// real runs use Float16 (`LingBotModelCache.withModel`), which halves the largest block of memory of a window.
+    @TaskLocal public static var storageType: DType = .float32
+
     public var arrays: [String: MLXArray] = [:]
     /// Python `kv_cache["_skip_append"]`.
     public var skipAppend: Bool = false
@@ -101,9 +105,11 @@ func applyRope(
     return (q, k)
 }
 
-/// Python `k.reshape(B, H, F, T, D)` (the cache layout (B, H, frames, tokens per frame, D)).
+/// Python `k.reshape(B, H, F, T, D)` (the cache layout (B, H, frames, tokens per frame, D)). Unlike Python, the cached
+/// keys and values are stored as `KVCache.storageType`. On real frames Float16 changes the depth by 0.01 % (median)
+/// while the peak drops by 4 GB for 32 frames. Queries stay Float32.
 func frameLayout(_ x: MLXArray, batch: Int, numHeads: Int, frames: Int, tokensPerFrame: Int, headDim: Int) -> MLXArray {
-    x.reshaped([batch, numHeads, frames, tokensPerFrame, headDim])
+    x.reshaped([batch, numHeads, frames, tokensPerFrame, headDim]).asType(KVCache.storageType)
 }
 
 /// Python `cache.reshape(a, b, c * d, e)` for a 5D cache tensor (B, H, F, T, D) -> (B, H, F*T, D).
