@@ -24,4 +24,18 @@ import Testing
                 fixture["input.pose_encoding"]!, imageSizeHW: (48, 64), poseEncodingType: "absT_unknown")
         }
     }
+
+    /// A camera that sits at (1, 2, 3) and is turned a quarter about y: its world-to-camera pose puts its own
+    /// centre at the camera origin.
+    @Test func cameraToWorldBecomesWorldToCamera() throws {
+        let cameraToWorld: [Float] = [0, 0, 1, 1,
+                                      0, 1, 0, 2,
+                                      -1, 0, 0, 3]
+        let result: MLXArray = worldToCamera(cameraToWorld: MLXArray(cameraToWorld, [1, 1, 3, 4]))
+        let values: [Float] = result.asArray(Float.self)
+        let expected: [Float] = [0, 0, -1, 3,
+                                 0, 1, 0, -2,
+                                 1, 0, 0, -1]
+        #expect(values == expected)
+    }
 }

@@ -385,6 +385,7 @@ final class ProjectModel {
             maxCount: 500_000, seed: configuration.seed)
         let shown: ViewerModel = makeViewer(cloud: cloud, contents: contents, document: document, baseIsCheckpoint: false)
         shown.displayMode = .points
+        shown.pointSize = Self.pointSize(forCount: cloud.count)
         viewer = shown
     }
 
@@ -593,6 +594,20 @@ final class ProjectModel {
         }
     }
 
+    /// Radius in pixels for a point cloud of `count` points: sparse clouds get larger points so they stay visible, dense
+    /// ones smaller points so they read as a surface. The slider in the display controls changes it afterwards.
+    static func pointSize(forCount count: Int) -> Double {
+        switch count {
+        case ..<30_000: 6
+        case ..<100_000: 5
+        case ..<400_000: 4
+        default: 3
+        }
+    }
+
+    /// Most points of the point cloud preview. The memory budget may lower it.
+    static let previewPointLimit: Int = 1_000_000
+
     /// Stops the point cloud generation. Nothing is shown and nothing changes in the project.
     func cancelPointCloud() {
         pointCloudTask?.cancel()
@@ -614,19 +629,29 @@ final class ProjectModel {
             pointCloudTask = nil
         }
         do {
-            // The cloud from LingBot points needs no model depth, so the preview skips that step.
-            let fromLingBotPoints: Bool = contents.manifest.training.denseInit.source == .lingBot
-                && contents.manifest.poseMethod == .lingBot
-            let depth: DepthPreparedRun = try await prepareDepth(contents: contents, document: document,
-                                                                 useRefinedPoses: false, progress: report,
-                                                                 skipDepthModel: fromLingBotPoints)
+            // The preview is for looking at, not for starting a training, so it may hold many more points than the
+            // training's initial cloud. Only this copy changes; the project's settings stay.
+            var preview: ProjectContents = contents
+            preview.manifest.training.denseInit.maxPoints = Self.previewPointLimit
+            let depth: DepthPreparedRun = try await prepareDepth(contents: preview, document: document,
+                                                                 useRefinedPoses: false, progress: report)
             try Task.checkCancellation()
+            // Without any depth the "cloud" would be the pose points again: say so instead of showing it as new.
+            let hasDepth: Bool = depth.report.views.contains { $0 != .none }
+            guard hasDepth else {
+                let reason: String = depth.warnings.first ?? "No depth model is available."
+                errorMessage = "No new point cloud was built. \(reason) Install it in Settings \u{203A} Models, "
+                    + "or choose LingBot-Map as the source of the point cloud."
+                isBuildingCloud = false
+                return
+            }
             report("Building the point cloud\u{2026}")
             let cloud: GaussianCloud = await DepthPipeline.previewCloud(depth)
             try Task.checkCancellation()
             let shown: ViewerModel = makeViewer(cloud: cloud, contents: contents, document: document,
                                                 baseIsCheckpoint: false)
             shown.displayMode = .points
+            shown.pointSize = Self.pointSize(forCount: cloud.count)
             viewer = shown
             pointCloudSummary = "\(cloud.count.formatted()) points in \(Int(Date().timeIntervalSince(start))) s"
         } catch is CancellationError {

@@ -121,6 +121,20 @@ public enum LingBotWindowing {
         return PoseEstimationResult(cameras: base.cameras + part.cameras, images: images, points: points)
     }
 
+    /// At most `maximum` points, evenly spread over the list (every n-th point), in the original order.
+    public static func thinned(_ points: [EstimatedPoint], maximum: Int) -> [EstimatedPoint] {
+        guard maximum > 0, points.count > maximum else {
+            return maximum > 0 ? points : []
+        }
+        var result: [EstimatedPoint] = []
+        result.reserveCapacity(maximum)
+        let ratio: Double = Double(points.count) / Double(maximum)
+        for index in 0 ..< maximum {
+            result.append(points[Int(Double(index) * ratio)])
+        }
+        return result
+    }
+
     // MARK: - Poses
 
     /// Camera centre of a world-to-camera pose: C = -Rᵀ t.

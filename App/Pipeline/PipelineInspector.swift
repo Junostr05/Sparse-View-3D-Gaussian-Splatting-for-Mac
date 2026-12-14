@@ -495,8 +495,14 @@ struct DepthEstimatorRow: View {
     let isTraining: Bool
 
     var body: some View {
-        let selected: DepthEstimatorKind = document.wrappedValue.contents.manifest.training.depthPrior.estimator
+        let manifest: ProjectManifest = document.wrappedValue.contents.manifest
+        let selected: DepthEstimatorKind = manifest.training.depthPrior.estimator
+        // With the point cloud from LingBot-Map, LingBot's own depth is used; the choice here has no effect then.
+        let usesLingBot: Bool = manifest.training.denseInit.source == .lingBot && manifest.poseMethod == .lingBot
         Group {
+            if usesLingBot {
+                LabeledContent("Depth model", value: "LingBot-Map")
+            } else {
             Picker("Depth model", selection: estimatorBinding) {
                 ForEach(DepthEstimatorKind.allCases, id: \.self) { kind in
                     Text(kind.pickerTitle).tag(kind)
@@ -504,7 +510,8 @@ struct DepthEstimatorRow: View {
             }
             .disabled(isTraining)
             .help("The model that estimates depth for each image. Manage the models in Settings › Models.")
-            if selected == .automatic {
+            }
+            if selected == .automatic && !usesLingBot {
                 Text("Uses Depth Anything 3 when its package is available (bundled or imported), otherwise Depth Anything V2 Small.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -513,7 +520,7 @@ struct DepthEstimatorRow: View {
                 Text("Stop the run to change the depth estimator.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            } else if !pipeline.isDepthReady(selected) {
+            } else if !usesLingBot && !pipeline.isDepthReady(selected) {
                 Text(selected == .lingBot
                      ? "Needs the LingBot-Map weights. Get them in Settings › Models."
                      : selected.needsImportedPackage

@@ -85,7 +85,7 @@ public enum LingBotDepthRunner {
 
         // Long sequences run in overlapping windows like the pose run: one sequence of every frame would hold the cache
         // of all of them at once (about 260 MB per frame). A frame shared by two windows keeps its first depth; every map
-        // is aligned to the sparse points of its own view later, so the scale of each window does not matter.
+        // is aligned (scale only) to the sparse points of its own view later, so the scale of each window does not matter.
         var depthByFrame: [[Float]?] = [[Float]?](repeating: nil, count: frames.count)
         var confidenceByFrame: [[Float]?] = [[Float]?](repeating: nil, count: frames.count)
         let ranges: [Range<Int>] = LingBotWindowing.windows(

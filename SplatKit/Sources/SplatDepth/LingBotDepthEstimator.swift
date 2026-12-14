@@ -128,7 +128,7 @@ public final class LingBotDepthEstimator: DepthProvider, Sendable {
                 weights[y * width + x] = (confidence.isFinite && confidence > 0) ? confidence : 0
             }
         }
-        return DepthMap(width: width, height: height, kind: .relativeDepth, values: values,
+        return DepthMap(width: width, height: height, kind: .metric, values: values,
                         confidence: nil, isEstimated: true, weights: weights)
     }
 }

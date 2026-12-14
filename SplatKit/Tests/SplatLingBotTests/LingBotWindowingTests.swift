@@ -117,4 +117,17 @@ import Testing
         #expect(abs(newCamera.y - scale * oldCamera.y) < 1e-6)
         #expect(abs(newCamera.z - scale * oldCamera.z) < 1e-6)
     }
+
+    @Test func thinningKeepsAnEvenSubsetInOrder() {
+        let points: [EstimatedPoint] = (0 ..< 1000).map {
+            EstimatedPoint(position: SIMD3<Double>(Double($0), 0, 0), color: SIMD3<UInt8>(0, 0, 0), error: 0)
+        }
+        let kept = LingBotWindowing.thinned(points, maximum: 100)
+        #expect(kept.count == 100)
+        #expect(kept.first?.position.x == 0)
+        #expect(kept.last?.position.x == 990)
+        #expect(zip(kept, kept.dropFirst()).allSatisfy { $0.position.x < $1.position.x })
+        #expect(LingBotWindowing.thinned(points, maximum: 5000).count == 1000)
+        #expect(LingBotWindowing.thinned(points, maximum: 0).isEmpty)
+    }
 }

@@ -399,6 +399,11 @@ public enum ProjectBundle {
             imported.files[directory + "/points3D.bin"] = COLMAPWriter.points3D(result.points)
         }
         imported.manifest.poseMethod = method
+        // LingBot-Map poses come with their own depth; it is the natural source of the point cloud. Without this the
+        // source stays on a depth model that may not even be installed. The user can still switch.
+        if method == .lingBot {
+            imported.manifest.training.denseInit.source = .lingBot
+        }
         return imported
     }
 

@@ -27,7 +27,7 @@ import Testing
         let output = Self.output(modelWidth: 518, modelHeight: 392, originalWidth: 800, originalHeight: 600,
                                  resizedHeight: 392, cropTop: 0)
         let map: DepthMap = LingBotDepthEstimator.map(output, width: 800, height: 600)
-        #expect(map.kind == .relativeDepth)
+        #expect(map.kind == .metric)
         #expect(map.isEstimated)
         #expect(map.values[300 * 800 + 400] == Float(196 * 1000 + 259 + 1))
         #expect(map.weights?[300 * 800 + 400] == 2)

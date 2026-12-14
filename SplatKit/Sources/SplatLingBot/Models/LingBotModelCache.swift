@@ -9,6 +9,8 @@ public final class LingBotModelCache: @unchecked Sendable {
     /// The cache the app and the provider share.
     public static let shared: LingBotModelCache = LingBotModelCache()
 
+    static let bufferCacheLimit: Int = 1 << 30
+
     private let lock: NSLock = NSLock()
     private var loaded: (key: String, model: GCTStream)?
 
@@ -21,6 +23,8 @@ public final class LingBotModelCache: @unchecked Sendable {
         defer {
             lock.unlock()
         }
+        // Buffers MLX holds back for reuse; unbounded they grow to several gigabytes on top of the model.
+        Memory.cacheLimit = Self.bufferCacheLimit
         let key: String = Self.key(for: weightsURL)
         if loaded?.key != key {
             loaded = nil
@@ -31,6 +35,13 @@ public final class LingBotModelCache: @unchecked Sendable {
         }
         guard let current = loaded else {
             throw LingBotWeightLoader.LoadError.unsupportedFormat(weightsURL.path)
+        }
+        // A run leaves about 260 MB of cache per frame on the model, and MLX keeps freed buffers. Both are released
+        // after every run (every window); otherwise the next window comes on top and a 24 GB Mac starts swapping.
+        // The predictions returned by `body` must already be evaluated or not depend on the model's cache.
+        defer {
+            current.model.cleanKVCache()
+            Memory.clearCache()
         }
         return try body(current.model)
     }

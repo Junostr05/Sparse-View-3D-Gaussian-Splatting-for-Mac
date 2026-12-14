@@ -98,7 +98,11 @@ public nonisolated enum DepthPipeline {
         var warnings: [String] = []
         // Automatic becomes Depth Anything 3 when its package is available (imported or bundled), else V2 Small.
         // Everything below uses the resolved kind, so caches and warnings name the estimator that actually runs.
-        let chosen: DepthEstimatorKind = configuration.depthPrior.estimator
+        // The point cloud from LingBot-Map means LingBot's own depth, back-projected densely with its own poses. It
+        // needs LingBot-Map poses; with other poses the chosen depth model builds the cloud and the run says so.
+        let wantsLingBotPoints: Bool = configuration.denseInit.source == .lingBot
+        let usesLingBotPoints: Bool = wantsLingBotPoints && contents.manifest.poseMethod == .lingBot
+        let chosen: DepthEstimatorKind = usesLingBotPoints ? .lingBot : configuration.depthPrior.estimator
         let depthAnything3Package: AvailablePackage? = store?.availablePackage(for: ModelDescriptor.depthAnything3Base)
         let estimator: DepthEstimatorKind = chosen.resolved(isDepthAnything3Available: depthAnything3Package != nil)
         let estimatorNote: String = Self.estimatorNote(chosen: chosen, resolved: estimator, package: depthAnything3Package)
@@ -130,7 +134,10 @@ public nonisolated enum DepthPipeline {
             }
         }
         #endif
-        let cachedMaps: [String: DepthMap] = sources.cached
+        // LingBot maps cached before 2026-12-14 were stored as relative depth; they are estimated again.
+        let cachedMaps: [String: DepthMap] = estimator == .lingBot
+            ? sources.cached.filter { $0.value.kind == .metric }
+            : sources.cached
         if !cachedMaps.isEmpty {
             providers.append(SuppliedDepthProvider(maps: cachedMaps))
         }
@@ -210,15 +217,14 @@ public nonisolated enum DepthPipeline {
             reservedBytes: reserved,
             configuredMax: configuration.maxGaussians
         )
-        // The point cloud source is the user's choice. LingBot's points exist only for LingBot poses; without them the
-        // depth model builds the cloud, and the run says so.
-        let wantsLingBotPoints: Bool = configuration.denseInit.source == .lingBot
-        let usesLingBotPoints: Bool = wantsLingBotPoints && contents.manifest.poseMethod == .lingBot
         if wantsLingBotPoints && !usesLingBotPoints {
             warnings.append("The point cloud from LingBot-Map needs LingBot-Map poses; the depth model builds the cloud instead.")
         }
+        // LingBot's depth is aligned to its own pose points (same scale), then back-projected like any depth model's.
+        // Without any depth (no weights) the pose points are all there is, so they stay as the fallback.
+        let hasDepth: Bool = provider != nil
         let initializer: @Sendable (TrainingDataset) -> GaussianCloud = { runDataset in
-            if usesLingBotPoints {
+            if usesLingBotPoints && !hasDepth {
                 return GaussianInitializer.initialize(runDataset, configuration: configuration, maxCount: cap)
             }
             return DenseInitializer.initialize(runDataset, configuration: configuration, maxCount: cap)

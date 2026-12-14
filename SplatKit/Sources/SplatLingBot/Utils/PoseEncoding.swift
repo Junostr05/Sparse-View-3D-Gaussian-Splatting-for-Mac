@@ -54,3 +54,9 @@ public func poseEncodingToExtriIntri(
 
     throw PoseEncodingError.unknownType(poseEncodingType)
 }
+
+/// LingBot-Map's pose encoding is camera-to-world. COLMAP, the point back-projection and everything after it use
+/// world-to-camera, so the predicted [R | t] (..., 3, 4) is inverted here: [Rᵀ | −Rᵀ t].
+public func worldToCamera(cameraToWorld: MLXArray) -> MLXArray {
+    closedFormInverseSE3General(cameraToWorld)[.ellipsis, 0 ..< 3, 0 ..< 4]
+}

@@ -63,11 +63,17 @@ public struct LingBotPoseProvider: PoseProvider {
                 merged = part
             }
         }
-        guard let result = merged else {
+        guard var result = merged else {
             throw .tooFewFrames(have: 0, need: PoseEstimationPolicy.minimumFrames)
         }
+        // Millions of back-projected points would only slow down every later step; an even subset is enough as the
+        // reference for depth alignment and as the pose preview. The dense cloud comes from the depth maps.
+        result.points = LingBotWindowing.thinned(result.points, maximum: Self.maximumStoredPoints)
         return result
     }
+
+    /// Most points kept from the poses step.
+    public static let maximumStoredPoints: Int = 100_000
 
     /// Status line for the whole run: frames processed over all windows, the window, and the remaining time estimated
     /// from the pace so far (left out until a few frames are done).
@@ -156,14 +162,16 @@ public struct LingBotPoseProvider: PoseProvider {
         guard let intrinsicsArray = converted.intrinsics else {
             throw .failed(reason: "LingBot-Map returned no intrinsics")
         }
-        let rotations: MLXArray = matToQuat(converted.extrinsics[.ellipsis, 0 ..< 3, 0 ..< 3])
-        let translations: MLXArray = converted.extrinsics[.ellipsis, 0 ..< 3, 3]
-        eval(rotations, translations, intrinsicsArray, converted.extrinsics)
+        // The model predicts camera-to-world poses; everything from here on is world-to-camera.
+        let extrinsicsArray: MLXArray = worldToCamera(cameraToWorld: converted.extrinsics)
+        let rotations: MLXArray = matToQuat(extrinsicsArray[.ellipsis, 0 ..< 3, 0 ..< 3])
+        let translations: MLXArray = extrinsicsArray[.ellipsis, 0 ..< 3, 3]
+        eval(rotations, translations, intrinsicsArray, extrinsicsArray)
 
         let quaternionValues: [Float] = rotations.asArray(Float.self)
         let translationValues: [Float] = translations.asArray(Float.self)
         let intrinsicValues: [Float] = intrinsicsArray.asArray(Float.self)
-        let extrinsicValues: [Float] = converted.extrinsics.asArray(Float.self)
+        let extrinsicValues: [Float] = extrinsicsArray.asArray(Float.self)
 
         // Intrinsics refer to the model input. Scale them back to the upright frame size, and move the principal point
         // by the crop, as the resize and crop were applied to the frame.

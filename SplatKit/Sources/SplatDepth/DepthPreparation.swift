@@ -112,6 +112,23 @@ public enum DepthPreparation {
         return (prepared, DepthPreparationReport(views: statuses))
     }
 
+    /// Most samples one view's alignment fit uses.
+    static let maximumAlignmentSamples: Int = 4_000
+
+    /// At most `maximum` elements, evenly spread, in order.
+    static func evenSubset<T>(_ values: [T], maximum: Int) -> [T] {
+        guard maximum > 0, values.count > maximum else {
+            return values
+        }
+        let ratio: Double = Double(values.count) / Double(maximum)
+        var result: [T] = []
+        result.reserveCapacity(maximum)
+        for index in 0 ..< maximum {
+            result.append(values[Int(Double(index) * ratio)])
+        }
+        return result
+    }
+
     // MARK: - Per view
 
     private static func prepareView(_ view: TrainingView, provider: any DepthProvider,
@@ -145,9 +162,11 @@ public enum DepthPreparation {
             return measuredOutcome(resampled, weights: pixelWeights)
         }
 
-        let samples: [(prior: Double, z: Double)] = DepthAlignment.samples(points: points,
-                                                                           camera: view.camera,
-                                                                           map: resampled)
+        // A dense point set gives tens of thousands of samples per view. The robust fit scores every candidate against
+        // all of them, so an even subset keeps the fit and the time per view small.
+        let samples: [(prior: Double, z: Double)] = Self.evenSubset(
+            DepthAlignment.samples(points: points, camera: view.camera, map: resampled),
+            maximum: Self.maximumAlignmentSamples)
         if map.kind == .metric {
             let fit = DepthAlignment.fit(samples, kind: .metric, scaleOnly: true,
                                          minimumPoints: settings.minimumAlignmentPoints,
